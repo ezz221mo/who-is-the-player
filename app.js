@@ -21,7 +21,7 @@
     var pool=P.filter(function(p){return p.id!==lastId;});
     var player=pool[Math.floor(Math.random()*pool.length)];
     lastId=player.id;
-    st={mode:mode,player:player,cands:P.slice(),asked:{},log:[],round:1,
+    st={mode:mode,player:player,cands:P.slice(),asked:false,log:[],round:1,
         guesses:3,over:false,
         left:TIME};
     show(el.start,false); show(el.howto,false); show(el.stage,true);
@@ -30,7 +30,7 @@
   }
 
   function startRound(){
-    st.left=TIME;
+    st.left=TIME; st.asked=false;
     el.askInput.value="";
     el.askErr.hidden=true;
     render(); startTimer();
@@ -51,6 +51,7 @@
   }
   function onTimeout(){
     if(st.over) return;
+    if(!st.asked){ toast("لازم تسأل سؤال قبل ما الجولة تخلص"); return; }
     toast("خلص الوقت");
     closeModal();
     advance();
@@ -90,6 +91,7 @@
     if(!r.ok){ el.askErr.hidden=false; return; }
     el.askErr.hidden=true;
     stopTimer();
+    st.asked=true;
     var yes=r.test(st.player);
     st.log.push({q:raw,a:yes?"أيوه":"لأ"});
     el.askInput.value="";
@@ -101,6 +103,12 @@
 
   function roundModal(){
     if(st.over) return;
+    if(!st.asked){
+      openModal('<h2>لازم تسأل سؤال</h2><p>مينفعش تعدّي للجولة اللي بعدها ولا تخمّن قبل ما تسأل سؤال فعلي.</p>'+
+        '<div class="actions"><button type="button" class="btn wide" id="askBack">اسأل سؤال</button></div>');
+      document.getElementById("askBack").onclick=function(){ closeModal(); startTimer(); el.askInput.focus(); };
+      return;
+    }
     var last = st.mode==="challenge" && st.round>=CH_ROUNDS;
     openModal('<h2>الجولة '+arn(st.round)+' خلصت</h2>'+
       '<p>'+(last?'دي آخر جولة — لازم تخمن اللاعب دلوقتي.':'تبدأ الجولة '+arn(st.round+1)+'؟ ولا تخمن اللاعب دلوقتي؟')+'</p>'+
@@ -112,8 +120,9 @@
     var dn=document.getElementById("doNext"); if(dn) dn.onclick=function(){ advance(); };
   }
   function advance(){
-    closeModal();
     if(st.over) return;
+    if(!st.asked){ closeModal(); toast("لازم تسأل سؤال الأول"); startTimer(); return; }
+    closeModal();
     if(st.mode==="challenge" && st.round>=CH_ROUNDS){ lose("خلصت الـ٧ جولات"); return; }
     st.round++;
     st.log.push({div:"الجولة "+arn(st.round)});
@@ -164,7 +173,11 @@
     show(el.stage,false); show(el.howto,false); show(el.start,true);
   }
   el.askForm.onsubmit=submitQuestion;
-  el.endRound.onclick=function(){ if(!st||st.over) return; stopTimer(); roundModal(); };
+  el.endRound.onclick=function(){
+    if(!st||st.over) return;
+    if(!st.asked){ toast("لازم تسأل سؤال الأول"); el.askInput.focus(); return; }
+    stopTimer(); roundModal();
+  };
   document.getElementById("modeFree").onclick=function(){ startGame("free"); };
   document.getElementById("modeCh").onclick=function(){ show(el.start,false); show(el.howto,true); };
   document.getElementById("howtoBack").onclick=function(){ show(el.howto,false); show(el.start,true); };
@@ -181,10 +194,10 @@
       navigator.serviceWorker.getRegistrations().then(function(rs){
         var stale=rs.filter(function(r){
           var u=(r.active&&r.active.scriptURL)||(r.installing&&r.installing.scriptURL)||"";
-          return u.indexOf("sw.js?v=5")<0;
+          return u.indexOf("sw.js?v=6")<0;
         });
         stale.forEach(function(r){ r.unregister(); });
-        return navigator.serviceWorker.register("sw.js?v=5",{updateViaCache:"none"}).then(function(){
+        return navigator.serviceWorker.register("sw.js?v=6",{updateViaCache:"none"}).then(function(){
           if(stale.length && !sessionStorage.getItem("sw_reset")){
             sessionStorage.setItem("sw_reset","1");
             setTimeout(function(){ location.reload(); },300);
