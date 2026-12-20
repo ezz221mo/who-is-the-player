@@ -177,6 +177,20 @@
         location.reload();
       }
     });
-    window.addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });
+    window.addEventListener("load",function(){
+      navigator.serviceWorker.getRegistrations().then(function(rs){
+        var stale=rs.filter(function(r){
+          var u=(r.active&&r.active.scriptURL)||(r.installing&&r.installing.scriptURL)||"";
+          return u.indexOf("sw.js?v=5")<0;
+        });
+        stale.forEach(function(r){ r.unregister(); });
+        return navigator.serviceWorker.register("sw.js?v=5",{updateViaCache:"none"}).then(function(){
+          if(stale.length && !sessionStorage.getItem("sw_reset")){
+            sessionStorage.setItem("sw_reset","1");
+            setTimeout(function(){ location.reload(); },300);
+          }
+        });
+      }).catch(function(){});
+    });
   }
 })();
