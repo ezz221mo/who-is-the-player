@@ -105,3 +105,11 @@ body{
 .timer.warn{color:#ff8f7a; border-color:#4a2b26; animation:pulse 1s infinite}
 @keyframes pulse{50%{opacity:.55}}
 .toast{position:fixed; inset-inline:0; bottom:90px; margin:auto; width:max-content; z-index:20; background:#1b1f26; border:1px solid #3a4150; color:var(--ink); font-size:12px; padding:8px 14px; border-radius:20px; animation:fade .2s ease both}
+
+/* v4 free-text */
+.stage{grid-template-columns:1.35fr 1fr}
+.askbar{display:flex; gap:6px; width:100%; padding:0 2px; margin-top:6px}
+.askbar input{flex:1; min-width:0; font-family:inherit; font-size:13px; padding:11px 10px; border-radius:10px; background:#0e1116; color:var(--ink); border:1px solid #2a2f38}
+.askbar input:focus{outline:none; border-color:var(--accent)}
+.askbar input::placeholder{color:#5f6672; font-size:11px}
+.askerr{margin:6px 0 0; font-size:11px; color:#e2725b; text-align:center}

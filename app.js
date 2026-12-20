@@ -1,7 +1,8 @@
 (function(){
-  var P=window.PLAYERS, Q=window.QUESTIONS, M=window.PlayerMatch;
-  var PER_ROUND=10, CH_ROUNDS=7, TIME=30;
-  var el={qs:document.getElementById("qs"),ans:document.getElementById("ans"),
+  var P=window.PLAYERS, M=window.PlayerMatch;
+  var CH_ROUNDS=7, TIME=30;
+  var el={ans:document.getElementById("ans"),askInput:document.getElementById("askInput"),
+    askErr:document.getElementById("askErr"),askForm:document.getElementById("askForm"),
     guesses:document.getElementById("guesses"),roundNum:document.getElementById("roundNum"),
     endRound:document.getElementById("endRound"),modal:document.getElementById("modal"),
     card:document.getElementById("card"),timer:document.getElementById("timer"),
@@ -10,7 +11,7 @@
     modeLabel:document.getElementById("modeLabel")};
   var AR="٠١٢٣٤٥٦٧٨٩";
   function arn(n){return String(n).split("").map(function(d){return AR[+d]||d;}).join("");}
-  var TESTS=Q.map(function(q){return new Function("p","return ("+q.t+");");});
+  
   var st=null, lastId=0, tick=null, toastT=null;
 
   function shuffle(a,seed){var x=seed;for(var i=a.length-1;i>0;i--){x=(x*1103515245+12345)&0x7fffffff;var j=x%(i+1);var t=a[i];a[i]=a[j];a[j]=t;}return a;}
@@ -21,43 +22,19 @@
     var player=pool[Math.floor(Math.random()*pool.length)];
     lastId=player.id;
     st={mode:mode,player:player,cands:P.slice(),asked:{},log:[],round:1,
-        guesses:3,over:false,roundQs:[],seed:1+Math.floor(Math.random()*99999),
+        guesses:3,over:false,
         left:TIME};
     show(el.start,false); show(el.howto,false); show(el.stage,true);
     el.modeLabel.textContent = mode==="free" ? "بلا حدود" : "خمن لو تقدر";
     startRound();
   }
 
-  function available(){
-    var out=[];
-    for(var i=0;i<Q.length;i++){
-      var q=Q[i]; if(st.asked[q.id]) continue;
-      if(st.cands.length<2) continue;
-      var f=TESTS[i], v=f(st.cands[0]), det=true;
-      for(var j=1;j<st.cands.length;j++){ if(f(st.cands[j])!==v){ det=false; break; } }
-      if(!det) out.push({q:q,i:i});
-    }
-    return out;
-  }
   function startRound(){
-    var pool=available();
-    if(!pool.length){ forceGuess(); return; }
-    var n=st.cands.length;
-    var scored=pool.map(function(x){
-      var y=0,f=TESTS[x.i];
-      for(var k=0;k<n;k++) if(f(st.cands[k])) y++;
-      return {x:x, s:Math.abs(0.5-y/n), lv:(x.q.lvl||0)};
-    }).sort(function(a,b){ if(a.lv!==b.lv) return a.lv-b.lv; return a.s-b.s; });
-    var picks=[],used={};
-    function fam(q){var m=q.t.match(/p\.(nat|cont|league|club|pos|retired|ballon)/);return m?m[1]:"x";}
-    for(var i=0;i<scored.length&&picks.length<PER_ROUND;i++){
-      var q=scored[i].x.q, f=fam(q);
-      if((used[f]||0)>=3) continue;
-      used[f]=(used[f]||0)+1; picks.push(scored[i].x);
-    }
-    shuffle(picks,st.seed+st.round*7919);
-    st.roundQs=picks; st.left=TIME;
+    st.left=TIME;
+    el.askInput.value="";
+    el.askErr.hidden=true;
     render(); startTimer();
+    el.askInput.focus();
   }
   function startTimer(){
     stopTimer();
@@ -93,14 +70,6 @@
       d.className="dot"+(used?" used":"");
       el.guesses.appendChild(d);
     }
-    el.qs.innerHTML="";
-    st.roundQs.forEach(function(x){
-      var b=document.createElement("button");
-      b.type="button"; b.className="qbtn"; b.textContent=x.q.q;
-      b.addEventListener("click",function(){ ask(x); });
-      el.qs.appendChild(b);
-    });
-    if(!st.roundQs.length){ var p=document.createElement("p"); p.className="empty"; p.textContent="مفيش أسئلة"; el.qs.appendChild(p); }
     el.ans.innerHTML="";
     if(!st.log.length){ var e=document.createElement("p"); e.className="empty"; e.textContent="لسه مفيش حاجة"; el.ans.appendChild(e); }
     st.log.forEach(function(it){
@@ -112,13 +81,18 @@
     });
     el.ans.scrollTop=el.ans.scrollHeight;
   }
-  function ask(x){
-    if(st.over||st.asked[x.q.id]) return;
-    var yes=TESTS[x.i](st.player);
-    st.asked[x.q.id]=true;
-    st.log.push({q:x.q.q,a:yes?"أيوه":"لأ"});
-    st.cands=st.cands.filter(function(p){ return TESTS[x.i](p)===yes; });
-    st.roundQs=[];
+  function submitQuestion(e){
+    if(e) e.preventDefault();
+    if(!st||st.over) return;
+    var raw=el.askInput.value.trim();
+    if(!raw) return;
+    var r=window.Parse.parse(raw);
+    if(!r.ok){ el.askErr.hidden=false; return; }
+    el.askErr.hidden=true;
+    stopTimer();
+    var yes=r.test(st.player);
+    st.log.push({q:raw,a:yes?"أيوه":"لأ"});
+    el.askInput.value="";
     render();
     setTimeout(roundModal,260);
   }
@@ -144,12 +118,6 @@
     st.round++;
     st.log.push({div:"الجولة "+arn(st.round)});
     startRound();
-  }
-  function forceGuess(){
-    stopTimer();
-    openModal('<h2>مفيش أسئلة تانية</h2><p>لازم تخمن اللاعب دلوقتي.</p>'+
-      '<div class="actions"><button type="button" class="btn wide" id="fg">خمّن اللاعب</button></div>');
-    document.getElementById("fg").onclick=function(){ guessModal(); };
   }
   function guessModal(err){
     var note = st.mode==="free" ? "فاضلك "+arn(st.guesses)+" تخمينات" : (st.round>=CH_ROUNDS ? "آخر جولة — عندك محاولة واحدة" : "فاضلك "+arn(st.guesses)+" تخمينات من ٣");
@@ -195,6 +163,7 @@
     st=null; stopTimer(); closeModal();
     show(el.stage,false); show(el.howto,false); show(el.start,true);
   }
+  el.askForm.onsubmit=submitQuestion;
   el.endRound.onclick=function(){ if(!st||st.over) return; stopTimer(); roundModal(); };
   document.getElementById("modeFree").onclick=function(){ startGame("free"); };
   document.getElementById("modeCh").onclick=function(){ show(el.start,false); show(el.howto,true); };

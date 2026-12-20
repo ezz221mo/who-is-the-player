@@ -47,12 +47,13 @@
 </section>
 
 <main class="stage" id="stage" hidden>
-  <section class="col qcol">
-    <div class="col-h">الأسئلة</div>
-    <div class="list" id="qs"></div>
-  </section>
   <section class="hero">
     <div class="figure" aria-hidden="true"><img class="sil" src="bg.svg" alt=""><span class="qmark">؟</span></div>
+    <form class="askbar" id="askForm" autocomplete="off">
+      <input id="askInput" type="text" placeholder="اكتب سؤالك… هل هو من مصر؟" aria-label="سؤالك" enterkeyhint="send">
+      <button type="submit" class="btn">اسأل</button>
+    </form>
+    <p class="askerr" id="askErr" hidden>مش فاهم السؤال، جرّب صيغة تانية</p>
     <div class="hero-foot">
       <div class="timer" id="timer">٣٠</div>
       <div class="round">الجولة <b id="roundNum">١</b></div>
@@ -70,8 +71,9 @@
 <div class="modal" id="modal" hidden><div class="card" id="card"></div></div>
 
 <script src="players.js"></script>
-<script src="questions.js"></script>
+<script src="entities.js"></script>
 <script src="match.js"></script>
+<script src="parse.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
