@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>مين اللاعب؟</title>
-<meta name="description" content="لعبة تخمين لاعب كرة قدم — ٣ تخمينات، ١٠ أسئلة كل جولة.">
+<meta name="description" content="لعبة تخمين لاعب كرة قدم — اسأل، استنتج، وخمّن الاسم.">
 <meta name="theme-color" content="#08090b">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -18,36 +18,54 @@
 </head>
 <body>
 <header class="top">
-  <span class="logo" aria-hidden="true">
-    <svg viewBox="0 0 64 64" width="26" height="26"><circle cx="32" cy="16" r="8" fill="#f2f3f5"/><path d="M32 26c-9 0-14 6-15 13l-2 12h6l1-6 3 3v11h14V45l3-3 1 6h6l-2-12c-1-7-6-13-15-13z" fill="#f2f3f5"/></svg>
-  </span>
+  <span class="logo" aria-hidden="true"><svg viewBox="0 0 64 64" width="26" height="26"><circle cx="32" cy="16" r="8" fill="#f2f3f5"/><path d="M32 26c-9 0-14 6-15 13l-2 12h6l1-6 3 3v11h14V45l3-3 1 6h6l-2-12c-1-7-6-13-15-13z" fill="#f2f3f5"/></svg></span>
   <h1>مين اللاعب؟</h1>
+  <span class="mode-tag" id="modeLabel"></span>
 </header>
 
-<main class="stage">
+<section class="screen start" id="start">
+  <div class="hero-mark" aria-hidden="true"><img src="bg.svg" alt=""><span>؟</span></div>
+  <h2>اختار المود</h2>
+  <button type="button" class="mode-card" id="modeFree"><b>بلا حدود</b><span>جولات مفتوحة، سؤال واحد في كل جولة، و٣ تخمينات.</span></button>
+  <button type="button" class="mode-card" id="modeCh"><b>خمن لو تقدر</b><span>٧ جولات بس، والتخمين الغلط خسارة.</span></button>
+</section>
+
+<section class="screen howto" id="howto" hidden>
+  <h2>خمن لو تقدر</h2>
+  <ul>
+    <li>٧ جولات، وفي كل جولة تختار سؤال واحد بس.</li>
+    <li>عندك ٣٠ ثانية في الجولة: تختار سؤال وتخمن الاسم.</li>
+    <li>عرفت الاسم في أي جولة = كسبت.</li>
+    <li>خمنت غلط = خسرت على طول.</li>
+    <li>خلص الوقت من غير ما تختار = الجولة تضيع.</li>
+  </ul>
+  <div class="actions">
+    <button type="button" class="btn wide" id="howtoStart">ابدأ</button>
+    <button type="button" class="btn ghost wide" id="howtoBack">رجوع</button>
+  </div>
+</section>
+
+<main class="stage" id="stage" hidden>
   <section class="col qcol">
     <div class="col-h">الأسئلة</div>
     <div class="list" id="qs"></div>
   </section>
-
   <section class="hero">
-    <div class="figure" aria-hidden="true">
-      <img class="sil" src="bg.svg" alt="">
-      <span class="qmark">؟</span>
-    </div>
+    <div class="figure" aria-hidden="true"><img class="sil" src="bg.svg" alt=""><span class="qmark">؟</span></div>
     <div class="hero-foot">
+      <div class="timer" id="timer">٣٠</div>
       <div class="round">الجولة <b id="roundNum">١</b></div>
-      <div class="dots" id="guesses" aria-label="التخمينات المتبقية"></div>
-      <button type="button" class="btn" id="endRound">خلّص الجولة</button>
+      <div class="dots" id="guesses"></div>
+      <button type="button" class="btn" id="endRound">خمّن بدل ما تكمل</button>
     </div>
   </section>
-
   <section class="col acol">
     <div class="col-h">اللي عرفته</div>
     <div class="list" id="ans"><p class="empty">لسه مفيش حاجة</p></div>
   </section>
 </main>
 
+<div class="toast" id="toast" hidden></div>
 <div class="modal" id="modal" hidden><div class="card" id="card"></div></div>
 
 <script src="players.js"></script>
