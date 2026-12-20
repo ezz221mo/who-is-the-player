@@ -11,7 +11,7 @@ body{
   -webkit-text-size-adjust:100%;
 }
 .bg{position:fixed; inset:0; z-index:0; pointer-events:none; overflow:hidden}
-.bg:after{content:""; position:absolute; inset:0; background:radial-gradient(120% 80% at 50% 40%,rgba(10,11,13,0) 30%,rgba(10,11,13,.85) 100%)}
+.bg:after{content:""; position:absolute; inset:0; background:radial-gradient(120% 80% at 50% 40%,rgba(10,11,13,0) 30%,rgba(10,11,13,.72) 100%)}
 .bg-figure{
   position:absolute; left:50%; top:42%; width:min(120vw,620px); aspect-ratio:1;
   transform:translate(-50%,-50%); background:url(bg.svg) center/contain no-repeat;
@@ -19,7 +19,7 @@ body{
 }
 .bg-q{
   position:absolute; inset:0; display:grid; place-items:center;
-  font-size:min(74vw,420px); font-weight:800; color:#fff; opacity:.2; line-height:1;
+  font-size:min(74vw,420px); font-weight:800; color:#fff; opacity:.3; line-height:1; text-shadow:0 0 80px rgba(255,255,255,.35);
   transform:translateY(-4%);
 }
 .top{
