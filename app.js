@@ -109,8 +109,8 @@
       '<button type="button" class="btn wide" id="doGuess">خمّن اللاعب</button>'+
       '<button type="button" class="btn ghost wide" id="doNext">ابدأ الجولة '+arn(next)+'</button>'+
       '</div>');
-    document.getElementById("doGuess").onclick=guessModal;
-    document.getElementById("doNext").onclick=nextRound;
+    document.getElementById("doGuess").onclick=function(){ guessModal(); };
+    document.getElementById("doNext").onclick=function(){ nextRound(); };
   }
   function nextRound(){
     closeModal();
@@ -122,7 +122,7 @@
   function guessModal(err){
     openModal(
       '<h2>خمّن اللاعب</h2>'+
-      '<p>فاضلك '+arn(st.guesses)+' تخمين</p>'+
+      '<p>فاضلك '+arn(st.guesses)+' تخمينات</p>'+
       '<form class="guessbar" id="gForm"><input id="gInput" type="text" placeholder="اكتب الاسم" autocomplete="off" enterkeyhint="go"><button class="btn" type="submit">تأكيد</button></form>'+
       (err?'<p class="err">'+err+'</p>':'')+
       '<div class="actions"><button type="button" class="btn ghost wide" id="backBtn">رجوع للأسئلة</button></div>');
@@ -145,15 +145,15 @@
     st.over=true;
     openModal('<h2>عرفته!</h2><p>اللاعب السري كان:</p><div class="name">'+st.player.ar+'<span>'+st.player.en+'</span></div>'+
       '<div class="actions"><button type="button" class="btn wide" id="again">جولة جديدة</button></div>');
-    document.getElementById("again").onclick=newGame;
+    document.getElementById("again").onclick=function(){ newGame(); };
   }
   function lose(){
     st.over=true;
     openModal('<h2>خلصت الـ٣ تخمينات</h2><p>اللاعب السري كان:</p><div class="name">'+st.player.ar+'<span>'+st.player.en+'</span></div>'+
       '<div class="actions"><button type="button" class="btn wide" id="again">جولة جديدة</button></div>');
-    document.getElementById("again").onclick=newGame;
+    document.getElementById("again").onclick=function(){ newGame(); };
   }
-  el.endRound.onclick=roundModal;
+  el.endRound.onclick=function(){ roundModal(); };
   newGame();
   if("serviceWorker" in navigator && location.protocol==="https:"){
     window.addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });
