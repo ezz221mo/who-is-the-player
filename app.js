@@ -21,7 +21,7 @@
     var player=pool[Math.floor(Math.random()*pool.length)];
     lastId=player.id;
     st={mode:mode,player:player,cands:P.slice(),asked:{},log:[],round:1,
-        guesses:mode==="free"?3:0,over:false,roundQs:[],seed:1+Math.floor(Math.random()*99999),
+        guesses:3,over:false,roundQs:[],seed:1+Math.floor(Math.random()*99999),
         left:TIME};
     show(el.start,false); show(el.howto,false); show(el.stage,true);
     el.modeLabel.textContent = mode==="free" ? "بلا حدود" : "خمن لو تقدر";
@@ -152,7 +152,7 @@
     document.getElementById("fg").onclick=function(){ guessModal(); };
   }
   function guessModal(err){
-    var note = st.mode==="free" ? "فاضلك "+arn(st.guesses)+" تخمينات" : "التخمين الغلط خسارة";
+    var note = st.mode==="free" ? "فاضلك "+arn(st.guesses)+" تخمينات" : (st.round>=CH_ROUNDS ? "آخر جولة — عندك محاولة واحدة" : "فاضلك "+arn(st.guesses)+" تخمينات من ٣");
     openModal('<h2>خمّن اللاعب</h2><p>'+note+'</p>'+
       '<form class="guessbar" id="gForm"><input id="gInput" type="text" placeholder="اكتب الاسم" autocomplete="off" enterkeyhint="go"><button class="btn" type="submit">تأكيد</button></form>'+
       (err?'<p class="err">'+err+'</p>':'')+
@@ -164,7 +164,13 @@
       stopTimer();
       var r=M.match(v,P);
       if(r.ok&&r.player.id===st.player.id){ win(); return; }
-      if(st.mode==="challenge"){ lose("مش هو الاسم"); return; }
+      if(st.mode==="challenge"){
+        if(st.round>=CH_ROUNDS){ lose("مش هو الاسم"); return; }
+        st.guesses--; render();
+        if(st.guesses<=0){ lose("خلصت التخمينات"); return; }
+        guessModal("مش هو الاسم");
+        return;
+      }
       st.guesses--; render();
       if(st.guesses<=0){ lose("مش هو الاسم"); return; }
       guessModal("مش هو الاسم");
