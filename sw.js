@@ -1,20 +1,32 @@
-var CACHE="malaab-v3";
-var ASSETS=["./","./style.css","./app.js","./players.js","./entities.js","./parse.js","./match.js","./bg.svg","./favicon.svg","./manifest.json","./apple-touch-icon.png","./icon-192.png","./icon-512.png"];
+var CACHE="malaab-v4";
+var ASSETS=["./style.css?v=4","./app.js?v=4","./players.js?v=4","./entities.js?v=4","./parse.js?v=4","./match.js?v=4","./bg.svg","./favicon.svg","./manifest.json","./apple-touch-icon.png","./icon-192.png","./icon-512.png"];
 self.addEventListener("install",function(e){
-  e.waitUntil(caches.open(CACHE).then(function(c){return c.addAll(ASSETS);}).then(function(){return self.skipWaiting();}));
+  e.waitUntil(caches.open(CACHE).then(function(c){return c.addAll(ASSETS).catch(function(){});}).then(function(){return self.skipWaiting();}));
 });
 self.addEventListener("activate",function(e){
   e.waitUntil(caches.keys().then(function(keys){
     return Promise.all(keys.filter(function(k){return k!==CACHE;}).map(function(k){return caches.delete(k);}));
-  }).then(function(){return self.clients.claim();}));
+  }).then(function(){return self.clients.claim();}).then(function(){
+    return self.clients.matchAll({type:"window"}).then(function(list){
+      list.forEach(function(c){ c.postMessage({type:"reload"}); });
+    });
+  }));
 });
 self.addEventListener("fetch",function(e){
-  if(e.request.method!=="GET") return;
-  e.respondWith(caches.match(e.request).then(function(hit){
-    return hit||fetch(e.request).then(function(res){
+  var req=e.request;
+  if(req.method!=="GET") return;
+  var url=new URL(req.url);
+  if(url.origin!==location.origin) return;
+  if(req.mode==="navigate"||req.destination==="document"){
+    e.respondWith(fetch(req,{cache:"no-store"}).catch(function(){ return caches.match("./"); }));
+    return;
+  }
+  e.respondWith(caches.match(req).then(function(hit){
+    if(hit) return hit;
+    return fetch(req).then(function(res){
       var copy=res.clone();
-      caches.open(CACHE).then(function(c){c.put(e.request,copy);}).catch(function(){});
+      caches.open(CACHE).then(function(c){c.put(req,copy);}).catch(function(){});
       return res;
-    }).catch(function(){return caches.match("./index.html");});
+    });
   }));
 });

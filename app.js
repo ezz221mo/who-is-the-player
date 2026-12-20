@@ -171,6 +171,12 @@
   document.getElementById("howtoStart").onclick=function(){ startGame("challenge"); };
   toModes();
   if("serviceWorker" in navigator && location.protocol==="https:"){
+    navigator.serviceWorker.addEventListener("message",function(e){
+      if(e.data&&e.data.type==="reload"&&!sessionStorage.getItem("sw_reloaded")){
+        sessionStorage.setItem("sw_reloaded","1");
+        location.reload();
+      }
+    });
     window.addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });
   }
 })();
