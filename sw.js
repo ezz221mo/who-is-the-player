@@ -1,4 +1,4 @@
-var CACHE="malaab-v1";
+var CACHE="malaab-v2";
 var ASSETS=["./","./style.css","./app.js","./players.js","./questions.js","./match.js","./bg.svg","./favicon.svg","./manifest.json","./apple-touch-icon.png","./icon-192.png","./icon-512.png"];
 self.addEventListener("install",function(e){
   e.waitUntil(caches.open(CACHE).then(function(c){return c.addAll(ASSETS);}).then(function(){return self.skipWaiting();}));
