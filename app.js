@@ -10,7 +10,7 @@
     stage:$("stage"),toast:$("toast"),modeLabel:$("modeLabel"),
     scorePill:$("scorePill"),candsPill:$("candsPill"),summary:$("summary"),
     dailyBox:$("dailyBox"),catGrid:$("catGrid"),statsBox:$("statsBox"),streakTag:$("streakTag"),
-    shirtHint:$("shirtHint"),qmark:$("qmark")};
+    shirtHint:$("shirtHint"),qmark:$("qmark"),lastAnswer:$("lastAnswer")};
 
   // merge appearance into players
   var PLAYERS=(window.PLAYERS||[]).map(function(p){
@@ -207,7 +207,14 @@
     el.summary.hidden=!known.length;
     el.summary.innerHTML=known.map(function(l){return '<span class="tag">'+esc(l)+"</span>";}).join("");
     el.ans.innerHTML="";
-    var items=st.log.filter(function(it){return it.q||it.div;});
+    var items=st.log.filter(function(it){return it.q||it.div;}).slice().reverse();
+    var lastQ=null;
+    for(var li=st.log.length-1;li>=0;li--){ if(st.log[li].q){ lastQ=st.log[li]; break; } }
+    if(lastQ){
+      el.lastAnswer.hidden=false;
+      el.lastAnswer.className="last-answer"+(lastQ.yes?" yes":" no");
+      el.lastAnswer.innerHTML='<span class="la-a">'+(lastQ.yes?"أيوه ✓":"لأ ✗")+'</span><span class="la-q">'+esc(lastQ.q)+"</span>";
+    } else el.lastAnswer.hidden=true;
     if(!items.length){ var e=document.createElement("p"); e.className="empty"; e.textContent="لسه مفيش حاجة"; el.ans.appendChild(e); }
     items.forEach(function(it){
       if(it.div){ var dv=document.createElement("p"); dv.className="divider"; dv.textContent=it.div; el.ans.appendChild(dv); return; }
@@ -216,7 +223,7 @@
         (it.labels?'<p class="labels">'+it.labels.map(function(l){return "<span>"+esc(l)+"</span>";}).join("")+"</p>":"");
       el.ans.appendChild(box);
     });
-    el.ans.scrollTop=el.ans.scrollHeight;
+    el.ans.scrollTop=0;
   }
   function submitQuestion(e){
     if(e) e.preventDefault();
@@ -261,7 +268,10 @@
     if(st.over) return;
     var last=st.mode==="challenge"&&st.round>=CH_ROUNDS;
     var cands=candidates().length;
-    openModal("<h2>الجولة "+arn(st.round)+" خلصت</h2><p>"+
+    var lastQ=null;
+    for(var li=st.log.length-1;li>=0;li--){ if(st.log[li].q){ lastQ=st.log[li]; break; } }
+    openModal((lastQ?'<div class="modal-answer'+(lastQ.yes?" yes":" no")+'"><span class="la-a">'+(lastQ.yes?"أيوه ✓":"لأ ✗")+'</span><span class="la-q">'+esc(lastQ.q)+"</span></div>":"")+
+      "<h2>الجولة "+arn(st.round)+" خلصت</h2><p>"+
       (last?"دي آخر جولة — لازم تخمّن دلوقتي.":"الاحتمالات بقت "+arn(cands)+". تكمل جولة كمان ولا تخمّن دلوقتي؟")+"</p>"+
       '<div class="actions">'+
       '<button type="button" class="btn wide" id="doGuess">'+esc(CATS[st.kind].guess)+"</button>"+
@@ -395,9 +405,9 @@
       navigator.serviceWorker.getRegistrations().then(function(rs){
         rs.forEach(function(r){
           var u=(r.active&&r.active.scriptURL)||(r.installing&&r.installing.scriptURL)||"";
-          if(u.indexOf("sw.js?v=8")<0) r.unregister();
+          if(u.indexOf("sw.js?v=9")<0) r.unregister();
         });
-        return navigator.serviceWorker.register("sw.js?v=8",{updateViaCache:"none"});
+        return navigator.serviceWorker.register("sw.js?v=9",{updateViaCache:"none"});
       }).catch(function(){});
     });
   }

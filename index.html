@@ -20,7 +20,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
 <header class="top">
@@ -54,10 +54,7 @@
       <div class="shirt" id="shirtHint" hidden></div>
       <span class="qmark" id="qmark">؟</span>
     </div>
-    <div class="scorebar">
-      <span class="pill" id="scorePill"></span>
-      <span class="pill" id="candsPill"></span>
-    </div>
+    <p class="statusline"><span id="scorePill"></span><span class="sep">·</span><span id="candsPill"></span></p>
     <form class="askbar" id="askForm" autocomplete="off">
       <textarea id="askInput" rows="1" placeholder="اكتب سؤالك… هل هو من مصر؟" aria-label="سؤالك" enterkeyhint="send"></textarea>
       <button type="submit" class="btn ask-btn" aria-label="اسأل">
@@ -66,6 +63,7 @@
       </button>
     </form>
     <p class="askerr" id="askErr" hidden></p>
+    <div class="last-answer" id="lastAnswer" hidden aria-live="polite"></div>
     <div class="hero-foot">
       <div class="timer" id="timer" role="timer" aria-label="الوقت المتبقي">٣٠</div>
       <div class="round">الجولة <b id="roundNum">١</b></div>
@@ -84,13 +82,13 @@
 <div class="toast" id="toast" hidden></div>
 <div class="modal" id="modal" hidden role="dialog" aria-modal="true"><div class="card" id="card"></div></div>
 
-<script src="players.js?v=8"></script>
-<script src="appearance.js?v=8"></script>
-<script src="teams.js?v=8"></script>
-<script src="nations.js?v=8"></script>
-<script src="entities.js?v=8"></script>
-<script src="match.js?v=8"></script>
-<script src="parse.js?v=8"></script>
-<script src="app.js?v=8"></script>
+<script src="players.js?v=9"></script>
+<script src="appearance.js?v=9"></script>
+<script src="teams.js?v=9"></script>
+<script src="nations.js?v=9"></script>
+<script src="entities.js?v=9"></script>
+<script src="match.js?v=9"></script>
+<script src="parse.js?v=9"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>
