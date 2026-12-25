@@ -1,16 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#f8f4ec"/>
-      <stop offset="1" stop-color="#e8e1d2"/>
+      <stop offset="0" stop-color="#123826"/>
+      <stop offset="1" stop-color="#071a12"/>
     </linearGradient>
   </defs>
   <rect width="512" height="512" rx="112" fill="url(#bg)"/>
-  <g fill="#0b0d10">
+  <circle cx="256" cy="256" r="196" fill="none" stroke="#b8e62e" stroke-opacity=".22" stroke-width="6"/>
+  <g fill="#e9f7e3">
     <g transform="translate(256,282) scale(0.72) translate(-256,-214)">
       <path d="M256 214c-52 0-90 32-100 80l-16 86h34l13-68 19 19v116h-38l-20 82h44l23-64h40l23 64h44l-20-82h-38V331l19-19 13 68h34l-16-86c-10-48-48-80-100-80z"/>
     </g>
     <circle cx="256" cy="182" r="104"/>
   </g>
-  <text x="256" y="236" font-family="Cairo,Arial,Helvetica,sans-serif" font-size="152" font-weight="700" fill="#ffffff" text-anchor="middle">؟</text>
+  <text x="256" y="236" font-family="Cairo,Arial,Helvetica,sans-serif" font-size="152" font-weight="700" fill="#ff9a4d" text-anchor="middle">؟</text>
 </svg>

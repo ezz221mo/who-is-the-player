@@ -7,7 +7,7 @@
   var el={ans:$("ans"),askInput:$("askInput"),askErr:$("askErr"),askForm:$("askForm"),
     guesses:$("guesses"),roundNum:$("roundNum"),endRound:$("endRound"),quitBtn:$("quitBtn"),
     modal:$("modal"),card:$("card"),timer:$("timer"),start:$("start"),howto:$("howto"),
-    stage:$("stage"),toast:$("toast"),modeLabel:$("modeLabel"),chips:$("chips"),
+    stage:$("stage"),toast:$("toast"),modeLabel:$("modeLabel"),
     scorePill:$("scorePill"),candsPill:$("candsPill"),summary:$("summary"),
     dailyBox:$("dailyBox"),catGrid:$("catGrid"),statsBox:$("statsBox"),streakTag:$("streakTag"),
     shirtHint:$("shirtHint"),qmark:$("qmark")};
@@ -23,15 +23,15 @@
     player:{name:"لاعب",pool:PLAYERS,guess:"خمّن اللاعب",secret:"اللاعب السري كان",
       desc:"٢٠٠ لاعب من الدوري المصري والسعودي والدوريات الخمسة الكبرى. اسأل عن الجنسية والنادي والمركز والمظهر والعمر ورقم القميص.",
       placeholder:"اكتب سؤالك… هل هو أسمر وبيلعب في الدوري السعودي؟",
-      icon:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg>'},
+      icon:'<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="7.5" r="3.6"/><path d="M5 20.5c.8-3.6 3.4-5.5 7-5.5s6.2 1.9 7 5.5"/><path d="m9.6 15.4 2.4 2.4 2.4-2.4"/></svg>'},
     team:{name:"فريق",pool:window.TEAMS||[],guess:"خمّن الفريق",secret:"الفريق السري كان",
       desc:"كل فرق الدوري المصري والسعودي والدوريات الخمسة الكبرى. اسأل عن الدوري ولون القميص وسنة التأسيس والملعب والبطولات.",
       placeholder:"اكتب سؤالك… هل قميصه أحمر واتأسس قبل ١٩٥٠؟",
-      icon:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-3.6 8-10V5l-8-3-8 3v7c0 6.4 8 10 8 10z"/></svg>'},
+      icon:'<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21.5s7.5-3.2 7.5-9.5V5.2L12 2.5 4.5 5.2V12c0 6.3 7.5 9.5 7.5 9.5z"/><path d="M12 6.2v12.4M6.2 9.4h11.6"/></svg>'},
     nation:{name:"منتخب",pool:window.NATIONS||[],guess:"خمّن المنتخب",secret:"المنتخب السري كان",
       desc:"منتخبات عربية وعالمية. اسأل: منتخب عربي؟ كسب كأس العالم؟ علمه فيه نجمة أو هلال؟ تأهل لآخر مونديال؟",
       placeholder:"اكتب سؤالك… هل هو منتخب عربي وكسب بطولة قارته؟",
-      icon:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22V4c4-2 8 2 12 0v10c-4 2-8-2-12 0"/></svg>'}
+      icon:'<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21.5v-18"/><path d="M5 4c3.8-1.9 7.6 1.9 14 0v9.5c-6.4 1.9-10.2-1.9-14 0"/><circle cx="12" cy="8.8" r="1.7"/></svg>'}
   };
   var COLOR_HEX={"أحمر":"#c0392b","أزرق":"#2456a6","أبيض":"#e8e8e8","أسود":"#1c1c22","أخضر":"#1e7d4f",
     "أصفر":"#e6c229","برتقالي":"#e07b24","بنفسجي":"#6c3fa0","سماوي":"#5aa7d6","وردي":"#e58bb1",
@@ -80,7 +80,7 @@
     el.streakTag.textContent=streak?("سلسلة "+arn(streak)+" يوم"):"";
     var next=new Date(); next.setHours(24,0,0,0);
     var hrs=Math.max(0,Math.round((next-Date.now())/36e5));
-    el.dailyBox.innerHTML="<h3>لاعب اليوم</h3><p>"+
+    el.dailyBox.innerHTML='<h3><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>لاعب اليوم</h3><p>'+
       (done?("خلصت لاعب النهارده — "+(done.win?"عرفته":"ما عرفتوش")+" في "+arn(done.qs)+" أسئلة ونتيجتك "+arn(done.score)+" نقطة. اللاعب الجاي بعد حوالي "+arn(hrs)+" ساعة.")
            :"نفس اللاعب لكل الناس النهارده، ٧ جولات و٣ تخمينات. نتيجتك بتتحسب في السلسلة.")+"</p>"+
       '<div class="daily-actions">'+
@@ -94,7 +94,7 @@
     Object.keys(CATS).forEach(function(kind){
       var c=CATS[kind];
       var card=document.createElement("div"); card.className="cat-card";
-      card.innerHTML="<h3>"+c.icon+" مين ال"+c.name+"؟</h3><p>"+esc(c.desc)+"</p>"+
+      card.innerHTML="<h3><span class=\"cat-icon\">"+c.icon+"</span>مين ال"+c.name+"؟</h3><p>"+esc(c.desc)+"</p>"+
         '<div class="cat-actions">'+
         '<button type="button" class="btn wide" data-m="free">بلا حدود</button>'+
         '<button type="button" class="btn ghost wide" data-m="challenge">خمن لو تقدر (٧ جولات)</button></div>';
@@ -155,7 +155,7 @@
     st.left=TIME; st.asked=false;
     el.askInput.value=""; autoGrow();
     el.askErr.hidden=true;
-    render(); renderChips(); startTimer();
+    render(); startTimer();
     el.askInput.focus();
   }
   function startTimer(){
@@ -218,41 +218,6 @@
     });
     el.ans.scrollTop=el.ans.scrollHeight;
   }
-  // suggestion chips
-  function suggestions(){
-    var out=[];
-    if(st.kind==="player"){
-      var bank=(window.QUESTIONS||[]).filter(function(q){return q.lvl===0;});
-      var seen={};
-      for(var i=0;i<40&&out.length<5;i++){
-        var q=bank[Math.floor(Math.random()*bank.length)];
-        if(q&&!seen[q.q]){ seen[q.q]=1; out.push(q.q); }
-      }
-      ["هل هو أسمر؟","هل هو أصلع؟","هل عنده لحية؟","هل هو طويل؟","هل شعره أشقر؟"]
-        .forEach(function(q){ if(Math.random()<.6) out.push(q); });
-    }else if(st.kind==="team"){
-      out=["هل هو فريق مصري؟","هل بيلعب في الدوري السعودي؟","هل قميصه أحمر؟","هل قميصه مخطط؟",
-        "هل اتأسس قبل ١٩٥٠؟","هل هو من العاصمة؟","هل كسب دوري أبطال قارته؟","هل ملعبه فوق ٥٠ ألف؟",
-        "هل بيلعب في الدوري الإنجليزي؟","هل كسب الدوري قبل كده؟"];
-    }else{
-      out=["هل هو منتخب عربي؟","هل كسب كأس العالم؟","هل كسب بطولة قارته؟","هل تأهل لآخر مونديال؟",
-        "هل علمه فيه أحمر؟","هل في علمه نجمة؟","هل في علمه هلال؟","هل هو منتخب أفريقي؟","هل هو منتخب أوروبي؟"];
-    }
-    return out.sort(function(){return Math.random()-.5;}).slice(0,8);
-  }
-  function renderChips(){
-    el.chips.innerHTML="";
-    suggestions().forEach(function(q){
-      var b=document.createElement("button");
-      b.type="button"; b.className="chip"; b.textContent=q;
-      b.onclick=function(){ el.askInput.value=q; autoGrow(); submitQuestion(); };
-      el.chips.appendChild(b);
-    });
-    var r=document.createElement("button");
-    r.type="button"; r.className="chip refresh"; r.textContent="اقتراحات تانية";
-    r.onclick=renderChips;
-    el.chips.appendChild(r);
-  }
   function submitQuestion(e){
     if(e) e.preventDefault();
     if(!st||st.over) return;
@@ -263,7 +228,11 @@
       el.askErr.hidden=false;
       el.askErr.textContent=r.reason==="negation"?
         "النفي مع أكثر من صفة ملخبط — اسأل عن صفة واحدة بالنفي، أو من غير نفي.":
-        "مش فاهم السؤال، جرّب صيغة تانية أو اختار من الاقتراحات تحت.";
+        "مش فاهم السؤال — جرّب صياغة زي: "+{
+          player:"«هل هو من مصر؟» أو «هل بيلعب في الدوري السعودي؟» أو «هل هو مهاجم؟»",
+          team:"«هل قميصه أحمر؟» أو «هل اتأسس قبل ١٩٥٠؟» أو «هل بيلعب في الدوري المصري؟»",
+          nation:"«هل هو منتخب عربي؟» أو «هل كسب كأس العالم؟» أو «هل في علمه نجمة؟»"
+        }[st.kind];
       return;
     }
     if(st.askedKeys[r.key]){
@@ -426,9 +395,9 @@
       navigator.serviceWorker.getRegistrations().then(function(rs){
         rs.forEach(function(r){
           var u=(r.active&&r.active.scriptURL)||(r.installing&&r.installing.scriptURL)||"";
-          if(u.indexOf("sw.js?v=7")<0) r.unregister();
+          if(u.indexOf("sw.js?v=8")<0) r.unregister();
         });
-        return navigator.serviceWorker.register("sw.js?v=7",{updateViaCache:"none"});
+        return navigator.serviceWorker.register("sw.js?v=8",{updateViaCache:"none"});
       }).catch(function(){});
     });
   }

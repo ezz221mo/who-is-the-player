@@ -1,7 +1,7 @@
-var CACHE="malaab-v7";
-var ASSETS=["./","./index.html","./style.css?v=7","./app.js?v=7","./players.js?v=7",
-"./appearance.js?v=7","./teams.js?v=7","./nations.js?v=7","./entities.js?v=7",
-"./questions.js?v=7","./parse.js?v=7","./match.js?v=7","./bg.svg","./favicon.svg",
+var CACHE="malaab-v8";
+var ASSETS=["./","./index.html","./style.css?v=8","./app.js?v=8","./players.js?v=8",
+"./appearance.js?v=8","./teams.js?v=8","./nations.js?v=8","./entities.js?v=8",
+"./parse.js?v=8","./match.js?v=8","./bg.svg","./favicon.svg",
 "./manifest.json","./apple-touch-icon.png","./icon-192.png","./icon-512.png"];
 self.addEventListener("install",function(e){
   e.waitUntil(caches.open(CACHE).then(function(c){
