@@ -4,42 +4,43 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>مين اللاعب؟</title>
-<meta name="description" content="لعبة تخمين لاعب كرة قدم — اسأل، استنتج، وخمّن الاسم.">
-<meta name="theme-color" content="#08090b">
+<meta name="description" content="لعبة تخمين لاعب وفريق ومنتخب كرة قدم — اسأل، استنتج، وخمّن. لاعب يومي وسلسلة ونقاط.">
+<meta name="theme-color" content="#0b0e13">
+<meta property="og:title" content="مين اللاعب؟">
+<meta property="og:description" content="اسأل أسئلة نعم/لا وخمّن اللاعب أو الفريق أو المنتخب. لاعب جديد كل يوم!">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://ezz221mo.github.io/who-is-the-player/">
+<meta property="og:image" content="https://ezz221mo.github.io/who-is-the-player/icon-512.png">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.json">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
 <header class="top">
-  <span class="logo" aria-hidden="true"><svg viewBox="0 0 64 64" width="26" height="26"><circle cx="32" cy="16" r="8" fill="#f2f3f5"/><path d="M32 26c-9 0-14 6-15 13l-2 12h6l1-6 3 3v11h14V45l3-3 1 6h6l-2-12c-1-7-6-13-15-13z" fill="#f2f3f5"/></svg></span>
+  <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/><path d="M2 12h20"/></svg></span>
   <h1>مين اللاعب؟</h1>
+  <span class="streak" id="streakTag" hidden></span>
   <span class="mode-tag" id="modeLabel"></span>
 </header>
 
 <section class="screen start" id="start">
   <div class="hero-mark" aria-hidden="true"><img src="bg.svg" alt=""><span>؟</span></div>
-  <h2>اختار المود</h2>
-  <button type="button" class="mode-card" id="modeFree"><b>بلا حدود</b><span>جولات مفتوحة، سؤال واحد في كل جولة، و٣ تخمينات.</span></button>
-  <button type="button" class="mode-card" id="modeCh"><b>خمن لو تقدر</b><span>٧ جولات، و٣ محاولات تخمين على مدارهم — لو خلصوا خسرت.</span></button>
+  <h2>اختار هتخمّن إيه</h2>
+  <div class="daily-box" id="dailyBox"></div>
+  <div class="cat-grid" id="catGrid"></div>
+  <div class="stats-box" id="statsBox"></div>
 </section>
 
 <section class="screen howto" id="howto" hidden>
-  <h2>خمن لو تقدر</h2>
-  <ul>
-    <li>٧ جولات، وفي كل جولة تختار سؤال واحد بس.</li>
-    <li>عندك ٣٠ ثانية في الجولة: تختار سؤال وتخمن الاسم.</li>
-    <li>عرفت الاسم في أي جولة = كسبت.</li>
-    <li>عندك ٣ تخمينات على مدار الـ٧ جولات، وكل غلط بياخد محاولة — لو خلصوا خسرت.</li>
-    <li>لو وصلت الجولة السابعة، عندك محاولة واحدة بس.</li>
-    <li>خلص الوقت من غير ما تختار = الجولة تضيع.</li>
-  </ul>
+  <h2 id="howtoTitle">ازاي تلعب؟</h2>
+  <ul id="howtoList"></ul>
   <div class="actions">
     <button type="button" class="btn wide" id="howtoStart">ابدأ</button>
     <button type="button" class="btn ghost wide" id="howtoBack">رجوع</button>
@@ -48,32 +49,50 @@
 
 <main class="stage" id="stage" hidden>
   <section class="hero">
-    <div class="figure" aria-hidden="true"><img class="sil" src="bg.svg" alt=""><span class="qmark">؟</span></div>
+    <div class="figure" aria-hidden="true">
+      <img class="sil" src="bg.svg" alt="">
+      <div class="shirt" id="shirtHint" hidden></div>
+      <span class="qmark" id="qmark">؟</span>
+    </div>
+    <div class="scorebar">
+      <span class="pill" id="scorePill"></span>
+      <span class="pill" id="candsPill"></span>
+    </div>
     <form class="askbar" id="askForm" autocomplete="off">
-      <input id="askInput" type="text" placeholder="اكتب سؤالك… هل هو من مصر؟" aria-label="سؤالك" enterkeyhint="send">
-      <button type="submit" class="btn">اسأل</button>
+      <textarea id="askInput" rows="1" placeholder="اكتب سؤالك… هل هو من مصر؟" aria-label="سؤالك" enterkeyhint="send"></textarea>
+      <button type="submit" class="btn ask-btn" aria-label="اسأل">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
+        <span>اسأل</span>
+      </button>
     </form>
-    <p class="askerr" id="askErr" hidden>مش فاهم السؤال، جرّب صيغة تانية</p>
+    <p class="askerr" id="askErr" hidden></p>
+    <div class="chips" id="chips"></div>
     <div class="hero-foot">
-      <div class="timer" id="timer">٣٠</div>
+      <div class="timer" id="timer" role="timer" aria-label="الوقت المتبقي">٣٠</div>
       <div class="round">الجولة <b id="roundNum">١</b></div>
       <div class="dots" id="guesses"></div>
-      <button type="button" class="btn" id="endRound">خمّن بدل ما تكمل</button>
+      <button type="button" class="btn" id="endRound">خمّن دلوقتي</button>
+      <button type="button" class="btn ghost" id="quitBtn">خروج</button>
     </div>
   </section>
   <section class="col acol">
     <div class="col-h">اللي عرفته</div>
-    <div class="list" id="ans"><p class="empty">لسه مفيش حاجة</p></div>
+    <div class="summary" id="summary" hidden></div>
+    <div class="list" id="ans" aria-live="polite"><p class="empty">لسه مفيش حاجة</p></div>
   </section>
 </main>
 
 <div class="toast" id="toast" hidden></div>
-<div class="modal" id="modal" hidden><div class="card" id="card"></div></div>
+<div class="modal" id="modal" hidden role="dialog" aria-modal="true"><div class="card" id="card"></div></div>
 
-<script src="players.js?v=6"></script>
-<script src="entities.js?v=6"></script>
-<script src="match.js?v=6"></script>
-<script src="parse.js?v=6"></script>
-<script src="app.js?v=6"></script>
+<script src="players.js?v=7"></script>
+<script src="appearance.js?v=7"></script>
+<script src="teams.js?v=7"></script>
+<script src="nations.js?v=7"></script>
+<script src="entities.js?v=7"></script>
+<script src="questions.js?v=7"></script>
+<script src="match.js?v=7"></script>
+<script src="parse.js?v=7"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>
