@@ -225,38 +225,71 @@
     });
     el.ans.scrollTop=0;
   }
-  function submitQuestion(e){
-    if(e) e.preventDefault();
-    if(!st||st.over) return;
-    var raw=el.askInput.value.trim();
-    if(!raw) return;
-    var r=window.Parse.parse(raw,st.kind);
-    if(!r.ok){
-      el.askErr.hidden=false;
-      el.askErr.textContent=r.reason==="negation"?
-        "النفي مع أكثر من صفة ملخبط — اسأل عن صفة واحدة بالنفي، أو من غير نفي.":
-        "مش فاهم السؤال — جرّب صياغة زي: "+{
-          player:"«هل هو من مصر؟» أو «هل بيلعب في الدوري السعودي؟» أو «هل هو مهاجم؟»",
-          team:"«هل قميصه أحمر؟» أو «هل اتأسس قبل ١٩٥٠؟» أو «هل بيلعب في الدوري المصري؟»",
-          nation:"«هل هو منتخب عربي؟» أو «هل كسب كأس العالم؟» أو «هل في علمه نجمة؟»"
-        }[st.kind];
-      return;
-    }
-    if(st.askedKeys[r.key]){
-      el.askErr.hidden=false;
-      el.askErr.textContent="سألت نفس السؤال ده قبل كده — جرّب سؤال جديد.";
-      return;
-    }
-    st.askedKeys[r.key]=1;
+  function notUnderstood(reason){
+    el.askErr.hidden=false;
+    el.askErr.textContent=reason==="negation"?
+      "النفي مع أكثر من صفة ملخبط — اسأل عن صفة واحدة بالنفي، أو من غير نفي.":
+      "مش فاهم السؤال ده لسه — جرّب صياغة تانية زي: "+{
+        player:"«هل هو من مصر؟» أو «هل بيلعب في الدوري السعودي؟» أو «هل هو مهاجم؟»",
+        team:"«هل قميصه أحمر؟» أو «هل اتأسس قبل ١٩٥٠؟» أو «هل بيلعب في الدوري المصري؟»",
+        nation:"«هل هو منتخب عربي؟» أو «هل كسب كأس العالم؟» أو «هل في علمه نجمة؟»"
+      }[st.kind];
+  }
+  function acceptQuestion(raw,key,yes,labels,test){
+    st.askedKeys[key]=1;
     el.askErr.hidden=true;
     stopTimer();
     st.asked=true; st.qs++;
     st.score=Math.max(0,st.score-70);
-    var yes=r.test(st.secret);
-    st.log.push({q:raw,a:yes?"أيوه":"لأ",yes:yes,labels:r.labels,test:r.test});
+    st.log.push({q:raw,a:yes?"أيوه":"لأ",yes:yes,labels:labels,test:test});
     el.askInput.value=""; autoGrow();
     render();
     setTimeout(roundModal,300);
+  }
+  function submitQuestion(e){
+    if(e) e.preventDefault();
+    if(!st||st.over||st.asking) return;
+    var raw=el.askInput.value.trim();
+    if(!raw) return;
+    var r=window.Parse.parse(raw,st.kind);
+    if(r.ok){
+      if(st.askedKeys[r.key]){
+        el.askErr.hidden=false;
+        el.askErr.textContent="سألت نفس السؤال ده قبل كده — جرّب سؤال جديد.";
+        return;
+      }
+      acceptQuestion(raw,r.key,r.test(st.secret),r.labels,r.test);
+      return;
+    }
+    /* مش موجود في القاعدة المحلية: مسار Gemini عبر البروكسي فقط،
+       ويرجع «أيوة/لا» من غير شرح. المؤقّت يقف أثناء التحقق القصير
+       (مهلة ٣ ثوانٍ)، والفشل يرجع لرسالة عدم فهم من غير ضياع الجولة. */
+    var key="GEMINI:"+window.Parse.norm(raw);
+    if(st.askedKeys[key]){
+      el.askErr.hidden=false;
+      el.askErr.textContent="سألت نفس السؤال ده قبل كده — جرّب سؤال جديد.";
+      return;
+    }
+    if(!window.GeminiFallback){ notUnderstood(r.reason); return; }
+    st.asking=true;
+    el.askInput.disabled=true;
+    stopTimer();
+    el.askErr.hidden=false;
+    el.askErr.textContent="ثانية واحدة… بنتحقق من السؤال";
+    var game=st;
+    window.GeminiFallback.ask({question:raw,kind:st.kind,target:st.secret})
+      .then(function(answer){
+        if(st!==game||st.over) return;
+        st.asking=false; el.askInput.disabled=false;
+        acceptQuestion(raw,key,answer==="أيوة",[],null);
+      })
+      .catch(function(){
+        if(st!==game||st.over) return;
+        st.asking=false; el.askInput.disabled=false;
+        notUnderstood(r.reason);
+        if(st.left>0) startTimer();
+        el.askInput.focus();
+      });
   }
   function closeModal(){ el.modal.hidden=true; }
   function openModal(html){
@@ -405,9 +438,9 @@
       navigator.serviceWorker.getRegistrations().then(function(rs){
         rs.forEach(function(r){
           var u=(r.active&&r.active.scriptURL)||(r.installing&&r.installing.scriptURL)||"";
-          if(u.indexOf("sw.js?v=9")<0) r.unregister();
+          if(u.indexOf("sw.js?v=10")<0) r.unregister();
         });
-        return navigator.serviceWorker.register("sw.js?v=9",{updateViaCache:"none"});
+        return navigator.serviceWorker.register("sw.js?v=10",{updateViaCache:"none"});
       }).catch(function(){});
     });
   }

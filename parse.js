@@ -167,8 +167,9 @@
     "البوندسليجا","بوندسليجا","تشامبيونز","القميص","قميصه","الملعب","ملعبه","العاصمه","عاصمه",
     "التاسيس","تاسيس","البشره","بشرته","افريقيا","اوروبا","امريكا","خليجي","الكونكاكاف","اليورو",
     "الكوبا","النجمه","الهلال","المقلم","المخطط","نصفين","اكمام","ابطال","قارته"];
-  var KEYSET={},KNOWN=null;
+  var KEYSET={},KNOWN=null,DICT=null;
   KEYWORDS.forEach(function(k){KEYSET[k]=1;});
+  function bank(){ return window.QUESTION_BANK||[]; }
   function knownWords(){
     if(KNOWN) return KNOWN;
     KNOWN={"الدولي":1,"الاعتدال":1,"العالمي":1};
@@ -177,18 +178,57 @@
         nm.split(" ").forEach(function(w){KNOWN[w]=1;});
       });
     });
+    bank().forEach(function(m){
+      m.texts.forEach(function(t){
+        norm(t).split(" ").forEach(function(w){ if(w) KNOWN[w]=1; });
+      });
+    });
+    /* أسماء ومدن وملاعب البيانات وكلمات أسئلة شائعة: صحيحة، لا تُصحَّح أبدًا
+       (القاهرة ليست القارة، ومولود ليست موجود) */
+    ["مولود","مواليد","مدينة","جمهور","جمهوره","نشيد","نشيده","بيحب","يحب","صحيح",
+     "نهائي","نصف","ربع","وصل","شارك","تأهل","اتأهل","لعب","سنة","عام","مرات","مرة",
+     "لندني","قاهري","اسكندراني","جداوي","أهلاوي","زملكاوي","هلالي","نصراوي","اتحادي"]
+      .forEach(function(w){ KNOWN[norm(w)]=1; });
+    [window.PLAYERS,window.TEAMS,window.NATIONS].forEach(function(list){
+      (list||[]).forEach(function(x){
+        [x.ar,x.en,x.city,x.stadium,x.nickname].forEach(function(v){
+          if(v) norm(v).split(" ").forEach(function(w){ if(w) KNOWN[w]=1; });
+        });
+      });
+    });
     return KNOWN;
+  }
+  function dictWords(){
+    if(DICT) return DICT;
+    var set={};
+    KEYWORDS.forEach(function(k){set[k]=1;});
+    Object.keys(knownWords()).forEach(function(w){ if(w.length>=4) set[w]=1; });
+    DICT=Object.keys(set);
+    return DICT;
+  }
+  /* تصحيح حرف أو حرفين: الكلمات الطويلة (٧+) تتحمل تعديلين، والأقصر تعديلًا
+     واحدًا، وبشرط مرشح وحيد عند أقل مسافة — التعادل يعني لا تصحيح،
+     فلا يتغير المعنى بصمت. الكلمات المعروفة الصحيحة لا تُمسّ أبدًا. */
+  function correctWord(w){
+    var limit=w.length>=7?2:1,best=9,cands=[];
+    dictWords().forEach(function(k){
+      if(Math.abs(k.length-w.length)>limit) return;
+      var d=lev(w,k);
+      if(d<best){ best=d; cands=[k]; }
+      else if(d===best) cands.push(k);
+    });
+    return (best<=limit&&cands.length===1)?cands[0]:w;
   }
   function fixTypos(q){
     var known=knownWords();
     return q.split(" ").map(function(w){
-      if(w.length<5||known[w]||KEYSET[w]) return w;
-      var cands=KEYWORDS.filter(function(k){return lev(w,k)<=1;});
-      if(cands.length===1) return cands[0];
+      if(w.length<5||known[w]||KEYSET[w]||/^\d+$/.test(w)) return w;
+      var fixed=correctWord(w);
+      if(fixed!==w) return fixed;
       var m=w.match(/^(وال|بال|فال|كال|لل|و|ف|ب|ل|ك)(.+)$/);
       if(m&&m[2].length>=5&&!known[m[2]]&&!KEYSET[m[2]]){
-        var c2=KEYWORDS.filter(function(k){return lev(m[2],k)<=1;});
-        if(c2.length===1) return m[1]+c2[0];
+        var c2=correctWord(m[2]);
+        if(c2!==m[2]) return m[1]+c2;
       }
       return w;
     }).join(" ");
@@ -227,21 +267,26 @@
     types.forEach(function(t){
       if(best[t]) return;
       var scored=[];
+      var known=knownWords();
       entities().forEach(function(e){
         if(e.t!==t) return;
-        var bd=9;
+        var bd=9,bl=0;
         e.names.forEach(function(nm){
           if(nm.indexOf(" ")>=0||nm.length<5) return;
           words.forEach(function(w){
-            if(w.length<5||KEYSET[w]) return; /* كلمات المفاهيم ليست أسماء كيانات */
+            if(w.length<5||KEYSET[w]||known[w]) return; /* كلمات معروفة ليست أسماء مشوّهة */
             var d=lev(w,nm);
-            if(d<bd) bd=d;
+            if(d<bd){ bd=d; bl=nm.length; }
           });
         });
-        if(bd<=1) scored.push({v:e.v,d:bd});
+        var limit=bl>=7?2:1;
+        if(bd<=limit) scored.push({v:e.v,d:bd});
       });
       scored.sort(function(a,b){return a.d-b.d;});
-      if(scored.length===1){ best[t]={t:t,v:scored[0].v,fuzzy:true}; best.all[t]=[best[t]]; }
+      /* أفضل مرشح وحيد فقط: التعادل بين كيانين يعني لا تخمين */
+      if(scored.length&&(!scored[1]||scored[1].d>scored[0].d)){
+        best[t]={t:t,v:scored[0].v,fuzzy:true}; best.all[t]=[best[t]];
+      }
     });
     return best;
   }
@@ -291,6 +336,83 @@
       if(conds.some(function(c){return c.label===label;})) return;
       conds.push({label:label,fn:fn});
     };
+  }
+
+  /* ---------- قاعدة الأسئلة المحلية (question-bank.js) ---------- */
+  var BANK_INDEX=null;
+  function bankKey(q){ return q.replace(/^هل\s+/,""); }
+  function bankIndex(){
+    if(BANK_INDEX) return BANK_INDEX;
+    BANK_INDEX={exact:{},byKind:{player:[],team:[],nation:[]}};
+    bank().forEach(function(m){
+      m.texts.forEach(function(t){
+        var key=bankKey(prep(t));
+        BANK_INDEX.exact[m.kind+"|"+key]=m;
+        if(BANK_INDEX.byKind[m.kind]) BANK_INDEX.byKind[m.kind].push({m:m,key:key});
+      });
+    });
+    return BANK_INDEX;
+  }
+  function specTest(spec){
+    return function(p){
+      var v=p[spec.f];
+      switch(spec.op){
+        case "eq": return v===spec.v;
+        case "in": return spec.vs.indexOf(v)>=0;
+        case "has": return (v||[]).indexOf(spec.v)>=0;
+        case "cmp": return applyCmp(spec.cmp,v,spec.v);
+        case "range": return v>=spec.lo&&v<=spec.hi;
+        case "mod": return v%spec.mod===spec.v;
+        case "prefix": return String(v||"").indexOf(spec.v)===0;
+        case "lenCmp": return applyCmp(spec.cmp,(v||[]).length,spec.v);
+        case "all": return spec.parts.every(function(part){return specTest(part)(p);});
+      }
+      return false;
+    };
+  }
+  function bankResult(m,source){
+    var test=specTest(m.spec);
+    return {ok:true,labels:[m.label],conds:[{label:m.label,fn:test}],or:false,
+      key:"AND:"+m.label,test:test,source:source||"bank"};
+  }
+  function bankExact(text,kind){
+    var q=bankKey(prep(text));
+    var m=bankIndex().exact[kind+"|"+q];
+    return m?bankResult(m,"bank"):null;
+  }
+  /* مطابقة تقريبية مع القاعدة عند فشل القواعد: نفس عدد الكلمات، أرقام مطابقة
+     تمامًا، وكل كلمة على بُعد تعديل (أو تعديلين للطويلة) وبمجموع <=٣،
+     وبشرط معنى وحيد عند أقل مسافة — وإلا يبقى السؤال غير مفهوم محليًا. */
+  function bankFuzzy(text,kind){
+    var q=bankKey(prep(text)),words=q.split(" ");
+    var best=99,bestMeanings={};
+    (bankIndex().byKind[kind]||[]).forEach(function(e){
+      var tw=e.key.split(" ");
+      if(tw.length!==words.length) return;
+      var total=0;
+      for(var i=0;i<words.length;i++){
+        if(words[i]===tw[i]) continue;
+        if(/\d/.test(words[i])||/\d/.test(tw[i])){ total=99; break; }
+        var limit=Math.max(words[i].length,tw[i].length)>=7?2:
+                  Math.max(words[i].length,tw[i].length)>=4?1:0;
+        var d=lev(words[i],tw[i]);
+        if(d>limit){ total=99; break; }
+        total+=d;
+        if(total>3) break;
+      }
+      if(total===0||total>3) return;
+      if(total<best){ best=total; bestMeanings={}; bestMeanings[e.m.label]=e.m; }
+      else if(total===best) bestMeanings[e.m.label]=e.m;
+    });
+    var labels=Object.keys(bestMeanings);
+    return labels.length===1?bankResult(bestMeanings[labels[0]],"bank-fuzzy"):null;
+  }
+  function bankStats(){
+    var stats={player:0,team:0,nation:0,total:0,meanings:0};
+    bank().forEach(function(m){
+      stats[m.kind]+=m.texts.length; stats.total+=m.texts.length; stats.meanings++;
+    });
+    return stats;
   }
 
   function parsePlayer(text){
@@ -620,7 +742,7 @@
         push("تأهل لمونديال ٢٠٢٢",function(p){return !!p.lastWC;});
       if(win||!qualify){
         var mCnt=q.match(/(?:اكتر|اكثر|فوق)\s+من\s+(\d{1,2})\s*(?:مره|مرات)/)||
-                 q.match(/(\d{1,2})\s+مرات/)||q.match(/مره\s+1(?!\d)/);
+                 q.match(/(\d{1,2})\s+مرات/)||q.match(/مره\s+(1)(?!\d)/);
         if(/اكتر من مرتين|اكثر من مرتين/.test(q))
           push("فاز بكأس العالم > 2 مرات",function(p){return p.wcTitles>2;});
         else if(/اكتر من مره|اكثر من مره/.test(q))
@@ -663,11 +785,15 @@
   }
 
   function parse(text,kind){
-    if(kind==="team") return parseTeam(text);
-    if(kind==="nation") return parseNation(text);
-    return parsePlayer(text);
+    kind=kind||"player";
+    var exact=bankExact(text,kind);
+    if(exact) return exact;
+    var r=kind==="team"?parseTeam(text):kind==="nation"?parseNation(text):parsePlayer(text);
+    if(r.ok) return r;
+    var fuzzy=bankFuzzy(text,kind);
+    return fuzzy||r;
   }
-  var api={parse:parse,norm:norm};
+  var api={parse:parse,norm:norm,bankStats:bankStats};
   if(typeof module!=="undefined"&&module.exports) module.exports=api;
   if(typeof window!=="undefined") window.Parse=api;
 })();

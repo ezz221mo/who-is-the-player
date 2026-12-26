@@ -1,0 +1,83 @@
+(function(){
+  "use strict";
+  /* مسار Gemini الاحتياطي: يُستدعى فقط لو السؤال مش مفهوم محليًا.
+     اللعبة static، فالمفتاح لا يوضع هنا أبدًا؛ الطلب يروح لبروكسي سيرفرلس
+     (proxy/api/ask.js) يمسك المفتاح في env ويرجع «أيوة» أو «لا» فقط.
+     مهلة ٣ ثوانٍ كحد أقصى، وأي فشل يرجع خطأ واضحًا فتظهر رسالة عدم فهم
+     من غير ما تضيع الجولة. */
+  var TIMEOUT_MS=3000;
+  var FIELDS={
+    player:["ar","en","nat","cont","club","league","pos","age","retired","shirt","ballon","skin","hair","beard","height"],
+    team:["ar","en","league","country","city","capital","founded","colors","pattern","stadium","capacity","leagueTitles","continental","nickname"],
+    nation:["ar","en","confed","arab","wcTitles","confedTitles","lastWC","flagColors","flagStar","flagCrescent","nickname"]
+  };
+  function targetFacts(kind,secret){
+    var out={},fields=FIELDS[kind]||FIELDS.player;
+    fields.forEach(function(f){ if(secret[f]!==undefined) out[f]=secret[f]; });
+    return out;
+  }
+  function parseAnswer(raw){
+    if(raw===true) return "أيوة";
+    if(raw===false) return "لا";
+    var s=String(raw==null?"":raw).trim().replace(/[.!؟?]/g,"");
+    if(["أيوة","ايوه","أيوه","نعم","yes","true"].indexOf(s)>=0) return "أيوة";
+    if(["لا","لأ","no","false"].indexOf(s)>=0) return "لا";
+    return null;
+  }
+  function endpoint(opts){
+    if(opts&&opts.endpoint) return opts.endpoint;
+    var cfg=(typeof window!=="undefined"&&window.GAME_CONFIG)||{};
+    return cfg.geminiProxyUrl||"";
+  }
+  function ask(opts){
+    opts=opts||{};
+    var url=endpoint(opts);
+    if(!url){
+      var e=new Error("gemini proxy not configured"); e.code="not_configured";
+      return Promise.reject(e);
+    }
+    var fetchImpl=opts.fetchImpl||(typeof fetch!=="undefined"?fetch:null);
+    if(!fetchImpl){
+      var e2=new Error("fetch unavailable"); e2.code="unavailable";
+      return Promise.reject(e2);
+    }
+    var timeoutMs=opts.timeoutMs||TIMEOUT_MS;
+    var controller=(typeof AbortController!=="undefined")?new AbortController():null;
+    var timer=null;
+    var timeout=new Promise(function(_,reject){
+      timer=setTimeout(function(){
+        if(controller) controller.abort();
+        var e=new Error("gemini timeout"); e.code="timeout"; reject(e);
+      },timeoutMs);
+    });
+    var request=fetchImpl(url,{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({
+        question:String(opts.question||"").slice(0,300),
+        kind:opts.kind,
+        target:targetFacts(opts.kind,opts.target||{})
+      }),
+      signal:controller?controller.signal:undefined
+    }).then(function(res){
+      if(!res.ok){
+        var e=new Error("gemini proxy "+res.status); e.code="proxy_error"; throw e;
+      }
+      return res.json();
+    }).then(function(data){
+      var answer=parseAnswer(data&&data.answer);
+      if(!answer){
+        var e=new Error("gemini answer invalid"); e.code="invalid_answer"; throw e;
+      }
+      return answer;
+    });
+    return Promise.race([request,timeout]).then(function(answer){
+      clearTimeout(timer); return answer;
+    },function(err){
+      clearTimeout(timer); throw err;
+    });
+  }
+  var api={ask:ask,parseAnswer:parseAnswer,targetFacts:targetFacts,TIMEOUT_MS:TIMEOUT_MS};
+  if(typeof module!=="undefined"&&module.exports) module.exports=api;
+  if(typeof window!=="undefined") window.GeminiFallback=api;
+})();

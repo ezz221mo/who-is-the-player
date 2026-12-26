@@ -1,7 +1,7 @@
 // اختبارات فهم الأسئلة — node parse.test.js
 global.window = {};
 require("./players.js"); require("./appearance.js");
-require("./teams.js"); require("./nations.js"); require("./entities.js");
+require("./teams.js"); require("./nations.js"); require("./entities.js"); require("./question-bank.js");
 const Parse = require("./parse.js");
 const players = window.PLAYERS.map(p => {
   const a = window.APPEARANCE[p.id];
@@ -237,6 +237,48 @@ check("علمه فيه نجمة وهلال: الجزائر", test("هل علمه
 check("رايته خضرا: السعودية", test("هل رايته خضرا؟", "nation", saudi));
 check("أوروبي: فرنسا", test("هل هو أوروبي؟", "nation", nationBy("فرنسا")));
 check("أمم أفريقيا بلا شرط قارة مكرر", labels("هل كسب أمم أفريقيا؟", "nation") === "فاز بأمم أفريقيا");
+
+
+// ===== قاعدة الأسئلة المحلية ~1500 صياغة =====
+const stats = Parse.bankStats();
+check("عدد صياغات القاعدة " + stats.total, stats.total >= 1450 && stats.total <= 1600);
+check("صياغات اللاعب " + stats.player, stats.player >= 800);
+check("صياغات الفريق " + stats.team, stats.team >= 300);
+check("صياغات المنتخب " + stats.nation, stats.nation >= 250);
+let phrasingOk = true, allTextsOk = true, textCount = 0;
+const seenTexts = {};
+for (const m of window.QUESTION_BANK) {
+  if (m.texts.length < 5 || m.texts.length > 10) phrasingOk = false;
+  for (const t of m.texts) {
+    textCount++;
+    const key = m.kind + "|" + Parse.norm(t);
+    if (seenTexts[key]) allTextsOk = false;
+    seenTexts[key] = 1;
+    const r = Parse.parse(t, m.kind);
+    if (!r.ok || r.labels[0] !== m.label) {
+      allTextsOk = false;
+      console.log("BANK FAIL:", m.kind, t, "->", r.ok ? r.labels.join("+") : "NOT-OK", "expected", m.label);
+    }
+  }
+}
+check("كل معنى له 5-10 صياغات", phrasingOk);
+check("كل صياغات القاعدة (" + textCount + ") تُفهم لمعناها بلا تكرار", allTextsOk);
+// مثال عز: خمس صياغات لنفس معنى أوروبي
+for (const q of ["هل اللاعب أوروبي؟", "يمتلك جنسية أوروبية؟", "من دول أوروبا؟",
+                 "اتولد في أوروبا؟", "يسكن دولة أوروبية؟"]) {
+  check("أوروبي: " + q, labels(q) === "القارة: أوروبا" && test(q, "player", haaland) && !test(q, "player", salah));
+}
+// أخطاء إملائية: حرف وحرفان، بلا تغيير معنى عند الالتباس
+check("خطأ حرفين: اوروبييي", labels("هل اللاعب اوروبييي؟") === "القارة: أوروبا");
+check("خطأ حرفين: الذهبييه", labels("هل كسب الكرة الذهبييه؟") === "الكرة الذهبية");
+check("خطأ في نادٍ: ليفربولل", test("هل بيلعب في ليفربولل؟", "player", salah));
+check("خطأ حرفين في نادٍ: برشلوناا", labels("هل بيلعب في برشلوناا؟") === "النادي: برشلونة");
+check("خطأ في قميص: مخططط", test("هل قميصه مخططط؟", "team", teamBy("برشلونة")));
+check("خطأ في منتخب: خليجيي", test("هل هو خليجيي؟", "nation", saudi));
+check("التباس لا يُخمَّن: شعره اشمر بين أحمر وأشقر", !Parse.parse("هل شعره اشمر؟").ok);
+check("سؤال خارج القاعدة يبقى غير مفهوم محليًا", !Parse.parse("هل بيحب المكرونة؟").ok);
+check("سؤال خارج القاعدة فريق", !Parse.parse("هل جمهوره بيغني؟", "team").ok);
+check("سؤال خارج القاعدة منتخب", !Parse.parse("هل نشيده طويل؟", "nation").ok);
 
 console.log((total - fail) + "/" + total + " passed");
 process.exit(fail ? 1 : 0);
