@@ -1,0 +1,349 @@
+/* تحدي كلمة السر (Password Challenge) — جولتين:
+   الجولة ١ (دور اللاعب): اللاعب يحط لاعب في دماغه ويدي هينت كلمة واحدة، والتطبيق يخمّن.
+             ٣٠ ثانية لكل هينت، ولو غلط أو الوقت عدى ياخد هينت تاني.
+   الجولة ٢ (دور التطبيق): التطبيق يحط لاعب مشهور في دماغه ويدي هينت كلمة واحدة، واللاعب يخمّن.
+             ٣٠ ثانية لكل هينت، ولو غلط أو الوقت عدى ياخد هينت تاني، لحد ما يجيبه.
+   اللي يجيبها بعدد هينتات أقل هو الفايز.
+   الهينت كلمة واحدة بس، وبيوصف اللاعب أو فريقه أو منتخبه أو بلده. */
+(function(){
+  "use strict";
+  var AR="٠١٢٣٤٥٦٧٨٩";
+  var TIME=30;
+  function arn(n){ return String(n).split("").map(function(d){ return AR[+d]||d; }).join(""); }
+  function $(id){ return document.getElementById(id); }
+  function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){
+    return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+
+  var L=window.Lex||{};
+  var NAT_ADJ=L.NAT_ADJ||{}, CONT_ADJ=L.CONT_ADJ||{}, LEAGUE_ADJ=L.LEAGUE_ADJ||{},
+      CLUB_HINT=L.CLUB_HINT||{}, POS_HINT=L.POS_HINT||{}, SKIN_HINT=L.SKIN_HINT||{},
+      norm=L.norm||function(s){ return String(s||"").trim(); };
+
+  var HAIR_HINT={"أسود":"أسود","بني":"بني","أشقر":"أشقر","أحمر":"أحمر","أصلع":"أصلع","رمادي":"رمادي"};
+
+  /* نجومية اللاعب — بتحدد مين التطبيق يختاره ومين يخمّنه الأول */
+  var TIER={"ريال مدريد":5,"برشلونة":5,"مانشستر سيتي":5,"ليفربول":5,"مانشستر يونايتد":5,
+    "بايرن ميونخ":5,"ميلان":4,"يوفنتوس":4,"إنتر ميلان":4,"باريس سان جيرمان":4,
+    "أرسنال":4,"تشيلسي":4,"الأهلي":4,"الهلال":3,"النصر":3,"الاتحاد":3,"الزمالك":3,
+    "أتلتيكو مدريد":3,"روما":3,"نابولي":3,"توتنهام":2,"نيوكاسل":2,"بيراميدز":2};
+  function fame(p){ return (p.ballon||0)*10+(TIER[p.club]||1)+(p.retired?0:1); }
+
+  /* سلسلة هينتس اللاعب من العام للخاص — كلها كلمة واحدة */
+  function hintsFor(p){
+    var out=[], seen={};
+    function add(w){
+      if(w===undefined||w===null) return;
+      w=String(w).trim();
+      if(!w||w.indexOf(" ")>0) return;
+      var k=norm(w);
+      if(seen[k]) return;
+      seen[k]=1; out.push(w);
+    }
+    add(CONT_ADJ[p.cont]);
+    add(NAT_ADJ[p.nat]);
+    add(LEAGUE_ADJ[p.league]);
+    add(CLUB_HINT[p.club]||p.club);
+    add(POS_HINT[p.pos]);
+    add(SKIN_HINT[p.skin]);
+    add(HAIR_HINT[p.hair]);
+    if(p.beard) add("ملتحي");
+    if(p.retired) add("معتزل"); else add("حالي");
+    if(p.ballon) add("ذهبي");
+    if(p.height>=188) add("طويل"); else if(p.height<178) add("قصير"); else add("متوسط");
+    add(arn(p.shirt));
+    add(p.club);
+    return out;
+  }
+
+  /* كلمات اللاعب بعد التطبيع — بيها التطبيق يفهم هينتس اللاعب في الجولة ٢ */
+  function tokenSet(p){
+    var t={};
+    hintsFor(p).forEach(function(h){ t[norm(h)]=1; });
+    t[norm(p.nat)]=1;
+    t[norm(p.cont)]=1;
+    t[norm(p.league)]=1;
+    t[norm(p.pos)]=1;
+    t[norm(p.club)]=1;
+    if(p.retired){ t[norm("اعتزل")]=1; t[norm("معتزل")]=1; } else t[norm("حالي")]=1;
+    if(p.ballon) t[norm("الكره الذهبيه")]=1;
+    if(p.beard){ t[norm("لحيه")]=1; t[norm("دقن")]=1; }
+    return t;
+  }
+
+  /* تخمين محلي: نضيّق اللاعبين بالكلمات اللي اتقالت، وبعدين نختار الأشهر
+     اللي لسه ما خمناهوش. لو مفيش حد مطابق بنرجع null. */
+  function localGuess(pool,hints,guessed){
+    var hs=(hints||[]).map(norm).filter(Boolean);
+    if(!hs.length) return null;
+    var sets=pool.map(function(p){ return {p:p,t:tokenSet(p)}; });
+    var all=sets.filter(function(x){ return hs.every(function(h){ return !!x.t[h]; }); });
+    var cand=all;
+    if(!cand.length){
+      var last=hs[hs.length-1];
+      cand=sets.filter(function(x){ return !!x.t[last]; });
+    }
+    cand=cand.filter(function(x){ return !(guessed&&guessed[x.p.id]); });
+    if(!cand.length) return null;
+    cand.sort(function(a,b){ return fame(b.p)-fame(a.p)||a.p.id-b.p.id; });
+    return cand[0].p;
+  }
+
+  /* اللاعبين + بيانات المظهر (نفس دمج app.js) */
+  var POOL=null;
+  function pool(){
+    if(POOL) return POOL;
+    POOL=(window.PLAYERS||[]).map(function(p){
+      var a=(window.APPEARANCE||{})[p.id]||[], o={};
+      for(var k in p) o[k]=p[k];
+      if(a.length){ o.skin=a[0]; o.hair=a[1]; o.beard=!!a[2]; o.height=a[3]; }
+      return o;
+    });
+    return POOL;
+  }
+
+  var el={}, st=null, tick=null, token=0, onExitFn=null;
+
+  function cacheEls(){
+    if(el.pass) return;
+    el={pass:$("pass"),title:$("passTitle"),sub:$("passSub"),rounds:$("passRounds"),
+      timer:$("passTimer"),hints:$("passHints"),body:$("passBody"),quit:$("passQuit"),
+      start:$("start"),stage:$("stage")};
+    el.quit.onclick=function(){ exit(); };
+  }
+  function show(e,on){ if(e) e.hidden=!on; }
+  function stopTimer(){ if(tick){ clearInterval(tick); tick=null; } }
+  function paintTimer(){
+    if(!el.timer) return;
+    el.timer.hidden=false;
+    el.timer.textContent=arn(Math.max(0,st.left));
+    el.timer.className="timer"+(st.left<=10?" warn":"");
+  }
+  function runTimer(){
+    stopTimer();
+    st.left=TIME; paintTimer();
+    tick=setInterval(function(){
+      if(!st){ stopTimer(); return; }
+      st.left--; paintTimer();
+      if(st.left<=0){ stopTimer(); onTimeout(); }
+    },1000);
+  }
+  function hideTimer(){ stopTimer(); if(el.timer) el.timer.hidden=true; }
+
+  function exit(){
+    stopTimer(); token++; st=null;
+    show(el.pass,false);
+    if(typeof onExitFn==="function") onExitFn();
+  }
+
+  function start(opts){
+    cacheEls();
+    opts=opts||{};
+    onExitFn=opts.onExit||null;
+    st={phase:"user-hint",round:1,left:TIME,note:"",
+        hints:[],guess:null,r1Hints:0,r1Got:false,guessed:{},
+        secret:null,chain:[],idx:0,r2Hints:0,r2Got:false};
+    show(el.start,false); show(el.stage,false); show(el.pass,true);
+    var q=$("quitBtn"); if(q) q.hidden=true;
+    el.title.textContent="تحدي كلمة السر";
+    hideTimer(); render();
+  }
+
+  function renderRounds(){
+    el.rounds.innerHTML=
+      '<span class="pr'+(st.round===1?" on":"")+(st.round===1&&st.r1Got?" done":"")+'">الجولة ١ · إنت تدّي والذكاء يخمّن</span>'+
+      '<span class="pr'+(st.round===2?" on":"")+(st.round===2&&st.r2Got?" done":"")+'">الجولة ٢ · الذكاء يدّيك وإنت تخمّن</span>';
+  }
+  function renderHints(){
+    var list=st.round===1?(st.hints||[]):(st.chain||[]).slice(0,st.idx+1);
+    if(!list.length){ el.hints.hidden=true; el.hints.innerHTML=""; return; }
+    el.hints.hidden=false;
+    el.hints.innerHTML=list.map(function(h){ return '<span class="tag">'+esc(h)+"</span>"; }).join("");
+  }
+
+  function render(){
+    renderRounds();
+    renderHints();
+    el.sub.textContent=st.phase==="done"?"":(st.round===1
+      ?"إنت اللي بتدّي الكلمة، والذكاء عنده ٣٠ ثانية يخمّن"
+      :"الذكاء بيدّيك كلمة واحدة كل مرة، و٣٠ ثانية لكل كلمة");
+
+    /* ---------- الجولة ١: اللاعب يدّي، التطبيق يخمّن ---------- */
+    if(st.phase==="user-hint"){
+      el.body.innerHTML=
+        '<div class="pass-card center">'+
+        '<p class="pass-note">فكّر في لاعب أي حد في الدنيا — أي فريق وأي دوري وأي بلد — واكتب كلمة واحدة بس تدل عليه.</p>'+
+        (st.note?'<p class="pass-flash">'+esc(st.note)+"</p>":"")+
+        '<form class="pass-form" id="pForm"><input id="pInput" type="text" placeholder="كلمة واحدة… زي: أسمر" autocomplete="off" enterkeyhint="send">'+
+        '<button class="btn" type="submit">ابعت</button></form>'+
+        '<p class="askerr" id="pErr" hidden></p>'+
+        '<p class="pass-hintline">الكلمة ممكن توصف اللاعب أو فريقه أو منتخبه أو بلده — والمهم كلمة واحدة.</p>'+
+        '</div>'+
+        (st.hints.length?'<div class="actions"><button type="button" class="btn ghost wide" id="pGiveUp">الذكاء مش هيجيبه — الجولة التانية</button></div>':"");
+      $("pForm").onsubmit=function(e){ e.preventDefault(); submitHint(); };
+      var gi=$("pGiveUp");
+      if(gi) gi.onclick=function(){ stopTimer(); st.r1Got=false; st.r1Hints=st.hints.length; endRound1(); };
+      var inp=$("pInput"); if(inp) inp.focus();
+      return;
+    }
+    if(st.phase==="think"){
+      el.body.innerHTML='<div class="pass-card center"><p class="pass-note">الذكاء بيفكر…</p><div class="dots-anim"><i></i><i></i><i></i></div></div>';
+      return;
+    }
+    if(st.phase==="verdict"){
+      el.body.innerHTML=
+        '<div class="pass-card center guess-card">'+
+        '<p class="pass-note">تخمين الذكاء</p>'+
+        '<div class="name">'+esc(st.guess&&st.guess.name||"?")+"</div>"+
+        (st.guess&&st.guess.sub?'<p class="facts">'+esc(st.guess.sub)+"</p>":"")+
+        '<div class="actions"><button type="button" class="btn wide" id="pYes">صح ✓ عرفه</button>'+
+        '<button type="button" class="btn ghost wide" id="pNo">غلط ✗ كلمة تانية</button></div></div>';
+      $("pYes").onclick=function(){ stopTimer(); st.r1Got=true; st.r1Hints=st.hints.length; endRound1(); };
+      $("pNo").onclick=function(){ stopTimer(); st.note="غلط — هات كلمة تانية"; st.phase="user-hint"; st.guess=null; render(); };
+      return;
+    }
+    if(st.phase==="round1-done"){
+      hideTimer();
+      el.body.innerHTML='<div class="pass-card center"><h3>'+
+        (st.r1Got?"الذكاء عرفها في "+arn(st.r1Hints)+" كلمة":"الذكاء ماوصلش للاعب")+"</h3>"+
+        '<p class="pass-note">دلوقتي دورك: الذكاء هو اللي هيدّيك كلمة واحدة وإنت تخمّن.</p>'+
+        '<div class="actions"><button type="button" class="btn wide" id="pNext">الجولة ٢</button></div></div>';
+      $("pNext").onclick=startRound2;
+      return;
+    }
+
+    /* ---------- الجولة ٢: التطبيق يدّي، اللاعب يخمّن ---------- */
+    if(st.phase==="app-hint"){
+      el.body.innerHTML=
+        '<div class="pass-card center">'+
+        '<p class="pass-note">كلمة الذكاء رقم '+arn(st.idx+1)+"</p>"+
+        '<div class="big-hint">'+esc(st.chain[st.idx]||"")+"</div>"+
+        (st.note?'<p class="pass-flash">'+esc(st.note)+"</p>":"")+
+        '<form class="pass-form" id="gForm"><input id="gInput" type="text" placeholder="اسم اللاعب" autocomplete="off" enterkeyhint="go">'+
+        '<button class="btn" type="submit">تأكيد</button></form>'+
+        '<p class="askerr" id="gErr" hidden></p>'+
+        '</div>';
+      $("gForm").onsubmit=function(e){ e.preventDefault(); submitR2Guess(); };
+      var gi2=$("gInput"); if(gi2) gi2.focus();
+      return;
+    }
+
+    if(st.phase==="done"){
+      hideTimer();
+      var line;
+      if(st.r1Got&&st.r2Got){
+        if(st.r2Hints<st.r1Hints) line="إنت كسبت — عرفتها في "+arn(st.r2Hints)+" كلمة والذكاء في "+arn(st.r1Hints)+".";
+        else if(st.r1Hints<st.r2Hints) line="الذكاء كسب — عرفها في "+arn(st.r1Hints)+" كلمة وإنت في "+arn(st.r2Hints)+".";
+        else line="تعادل — الاتنين عرفوها في "+arn(st.r1Hints)+" كلمة.";
+      } else if(st.r1Got) line="الذكاء كسب — عرفها وإنت ماوصلتش.";
+      else if(st.r2Got) line="إنت كسبت — عرفتها والذكاء ماوصلش.";
+      else line="محدش عرفها.";
+      el.body.innerHTML=
+        '<div class="pass-card center"><h3>خلصت الجولتين</h3>'+
+        '<p class="pass-note">'+esc(line)+"</p>"+
+        '<p class="facts">الجولة ١ (إنت تدّي): '+(st.r1Got?arn(st.r1Hints)+" كلمة":"الذكاء ماوصلش")+
+        "<br>الجولة ٢ (الذكاء يدّي): "+(st.r2Got?arn(st.r2Hints)+" كلمة":"ماوصلتش")+"</p>"+
+        '<div class="actions"><button type="button" class="btn wide" id="pAgain">جولة جديدة</button>'+
+        '<button type="button" class="btn ghost wide" id="pHome">القائمة الرئيسية</button></div></div>';
+      $("pAgain").onclick=function(){ start({onExit:onExitFn}); };
+      $("pHome").onclick=exit;
+      return;
+    }
+  }
+
+  function setErr(id,msg){
+    var e=$(id);
+    if(!e) return;
+    e.hidden=false; e.textContent=msg;
+  }
+
+  /* ---------- الجولة ١ ---------- */
+  function endRound1(){ st.round=1; st.phase="round1-done"; hideTimer(); render(); }
+
+  function submitHint(){
+    var inp=$("pInput"); if(!inp) return;
+    var raw=inp.value.trim(); if(!raw) return;
+    if(raw.split(/\s+/).length>1){
+      setErr("pErr","كلمة واحدة بس — «الليجا» أيوة، «الدوري الإسباني» لأ.");
+      return;
+    }
+    var key=norm(raw);
+    if(st.hints.some(function(h){ return norm(h)===key; })){
+      setErr("pErr","الكلمة دي قلتها قبل كده — هات كلمة تانية."); return;
+    }
+    st.hints.push(raw);
+    st.note=""; inp.value="";
+    st.phase="think"; render(); runTimer();
+    var myToken=++token, hints=st.hints.slice(), started=Date.now();
+    aiGuess(hints).then(function(g){
+      if(myToken!==token||!st) return;
+      var wait=Math.max(0,700-(Date.now()-started));
+      setTimeout(function(){
+        if(myToken!==token||!st||st.phase!=="think") return;
+        if(!g){
+          stopTimer(); st.phase="user-hint";
+          st.note="الذكاء ماوصلش لحاجة من الكلمة دي — هات كلمة تانية";
+          render(); return;
+        }
+        st.guess=g; st.phase="verdict"; render();
+      },wait);
+    });
+  }
+  function aiGuess(hints){
+    var g=window.GeminiFallback;
+    if(g&&typeof g.guessName==="function"){
+      return g.guessName({hints:hints}).then(function(name){
+        return name?{name:name}:localPack(hints);
+      },function(){ return localPack(hints); });
+    }
+    return Promise.resolve(localPack(hints));
+  }
+  function localPack(hints){
+    var p=localGuess(pool(),hints,st.guessed);
+    if(!p) return null;
+    st.guessed[p.id]=1;
+    return {name:p.ar,sub:p.en};
+  }
+
+  /* ---------- الجولة ٢ ---------- */
+  function startRound2(){
+    var pl=pool();
+    var p=pl[Math.floor(Math.random()*pl.length)];
+    st.secret=p; st.chain=hintsFor(p); st.idx=0; st.r2Hints=1; st.r2Got=false;
+    st.round=2; st.phase="app-hint"; st.note="";
+    render(); runTimer();
+  }
+  function nextAppHint(afterTimeout){
+    st.idx++;
+    st.r2Hints=st.idx+1;
+    if(st.idx>=st.chain.length){
+      st.r2Got=false; st.phase="done"; hideTimer(); render(); return;
+    }
+    st.note=afterTimeout?"الوقت عدى — كلمة تانية":"مش هو — كلمة تانية";
+    render(); runTimer();
+  }
+  function submitR2Guess(){
+    var inp=$("gInput"); if(!inp) return;
+    var v=inp.value.trim(); if(!v) return;
+    var r=window.PlayerMatch&&window.PlayerMatch.match(v,[st.secret]);
+    if(r&&r.ok&&r.player&&r.player.id===st.secret.id){
+      stopTimer(); st.r2Got=true; st.r2Hints=st.idx+1; st.phase="done"; render(); return;
+    }
+    if(r&&!r.ok&&r.reason==="ambiguous"){ setErr("gErr","الاسم ملتبس — اكتبه كامل."); return; }
+    nextAppHint(false);
+  }
+
+  function onTimeout(){
+    if(!st) return;
+    if(st.phase==="app-hint"){ nextAppHint(true); return; }
+    if(st.phase==="think"||st.phase==="verdict"){
+      token++;
+      st.guess=null; st.phase="user-hint";
+      st.note="الوقت عدى — هات كلمة تانية";
+      render();
+    }
+  }
+
+  window.PasswordChallenge={start:start,hintsFor:hintsFor,tokenSet:tokenSet,localGuess:localGuess,fame:fame,pool:pool};
+  if(typeof module!=="undefined"&&module.exports)
+    module.exports={hintsFor:hintsFor,tokenSet:tokenSet,localGuess:localGuess,fame:fame};
+})();

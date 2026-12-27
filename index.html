@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>مين اللاعب؟</title>
 <meta name="description" content="لعبة تخمين لاعب وفريق ومنتخب كرة قدم — اسأل، استنتج، وخمّن. لاعب يومي وسلسلة ونقاط.">
-<meta name="theme-color" content="#071a12">
+<meta name="theme-color" content="#f6f4ee">
 <meta property="og:title" content="مين اللاعب؟">
 <meta property="og:description" content="اسأل أسئلة نعم/لا وخمّن اللاعب أو الفريق أو المنتخب. لاعب جديد كل يوم!">
 <meta property="og:type" content="website">
@@ -20,7 +20,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
 <header class="top">
@@ -28,10 +28,11 @@
   <h1>مين اللاعب؟</h1>
   <span class="streak" id="streakTag" hidden></span>
   <span class="mode-tag" id="modeLabel"></span>
+  <button type="button" class="btn ghost quit-btn" id="quitBtn" hidden>خروج</button>
 </header>
 
 <section class="screen start" id="start">
-  <div class="hero-mark" aria-hidden="true"><img src="bg.svg" alt=""><span>؟</span></div>
+  <div class="hero-mark" aria-hidden="true"><img src="bg.svg" alt=""></div>
   <h2>اختار هتخمّن إيه</h2>
   <div class="daily-box" id="dailyBox"></div>
   <div class="cat-grid" id="catGrid"></div>
@@ -69,7 +70,6 @@
       <div class="round">الجولة <b id="roundNum">١</b></div>
       <div class="dots" id="guesses"></div>
       <button type="button" class="btn" id="endRound">خمّن دلوقتي</button>
-      <button type="button" class="btn ghost" id="quitBtn">خروج</button>
     </div>
   </section>
   <section class="col acol">
@@ -79,19 +79,36 @@
   </section>
 </main>
 
+<section class="screen pass" id="pass" hidden>
+  <div class="pass-head">
+    <h2 id="passTitle">تحدي كلمة السر</h2>
+    <p class="pass-sub" id="passSub"></p>
+  </div>
+  <div class="pass-rounds" id="passRounds"></div>
+  <div class="pass-timer-row">
+    <div class="timer" id="passTimer" role="timer" aria-label="الوقت المتبقي">٣٠</div>
+    <div class="hints" id="passHints" hidden></div>
+  </div>
+  <div class="pass-body" id="passBody"></div>
+  <div class="actions"><button type="button" class="btn ghost wide" id="passQuit">خروج</button></div>
+</section>
+
 <div class="toast" id="toast" hidden></div>
 <div class="modal" id="modal" hidden role="dialog" aria-modal="true"><div class="card" id="card"></div></div>
 
-<script src="players.js?v=10"></script>
-<script src="appearance.js?v=10"></script>
-<script src="teams.js?v=10"></script>
-<script src="nations.js?v=10"></script>
-<script src="entities.js?v=10"></script>
-<script src="question-bank.js?v=10"></script>
-<script src="match.js?v=10"></script>
-<script src="parse.js?v=10"></script>
-<script src="config.js?v=10"></script>
-<script src="gemini.js?v=10"></script>
-<script src="app.js?v=10"></script>
+<script src="lexicon.js?v=11"></script>
+<script src="topic.js?v=11"></script>
+<script src="players.js?v=11"></script>
+<script src="appearance.js?v=11"></script>
+<script src="teams.js?v=11"></script>
+<script src="nations.js?v=11"></script>
+<script src="entities.js?v=11"></script>
+<script src="question-bank.js?v=11"></script>
+<script src="match.js?v=11"></script>
+<script src="parse.js?v=11"></script>
+<script src="config.js?v=11"></script>
+<script src="gemini.js?v=11"></script>
+<script src="password.js?v=11"></script>
+<script src="app.js?v=11"></script>
 </body>
 </html>

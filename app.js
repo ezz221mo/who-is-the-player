@@ -10,7 +10,7 @@
     stage:$("stage"),toast:$("toast"),modeLabel:$("modeLabel"),
     scorePill:$("scorePill"),candsPill:$("candsPill"),summary:$("summary"),
     dailyBox:$("dailyBox"),catGrid:$("catGrid"),statsBox:$("statsBox"),streakTag:$("streakTag"),
-    shirtHint:$("shirtHint"),qmark:$("qmark"),lastAnswer:$("lastAnswer")};
+    shirtHint:$("shirtHint"),qmark:$("qmark"),lastAnswer:$("lastAnswer"),pass:$("pass")};
 
   // merge appearance into players
   var PLAYERS=(window.PLAYERS||[]).map(function(p){
@@ -103,6 +103,18 @@
       });
       el.catGrid.appendChild(card);
     });
+    var passCard=document.createElement("div"); passCard.className="cat-card pass-card";
+    passCard.innerHTML="<h3><span class=\"cat-icon\">"+
+      '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10.5" width="16" height="10.5" rx="3"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/><path d="M12 15v2.5"/></svg>'+
+      "</span>تحدي كلمة السر</h3><p>الذكاء يدّيك كلمة واحدة وإنت تخمّن، وكل ٣٠ ثانية كلمة جديدة لحد ما تجيبه. وبعدها إنت اللي تدّي كلمة وهو يخمّن. اللي يجيبها بعدد كلمات أقل يكسب.</p>"+
+      '<div class="cat-actions"><button type="button" class="btn wide" id="passStart">ابدأ التحدي</button></div>';
+    el.catGrid.appendChild(passCard);
+    $("passStart").onclick=function(){
+      if(!window.PasswordChallenge) return;
+      show(el.start,false); show(el.stage,false); show(el.howto,false);
+      el.modeLabel.textContent="تحدي كلمة السر";
+      window.PasswordChallenge.start({onExit:toModes});
+    };
     var s=store.stats||{games:0,wins:0};
     el.statsBox.innerHTML=s.games?
       ("لعبك: <b>"+arn(s.games)+"</b> جولة · كسبت <b>"+arn(s.wins)+"</b> ("+arn(Math.round(s.wins*100/s.games))+"٪)"+
@@ -139,9 +151,9 @@
     st={kind:kind,mode:mode,secret:secret,pool:pool.slice(),asked:false,log:[],
         round:1,guesses:3,over:false,left:TIME,score:1000,qs:0,wrong:0,
         askedKeys:{},daily:opts.daily||null,archive:opts.archive||null,hintShown:false};
-    show(el.start,false); show(el.howto,false); show(el.stage,true);
+    show(el.start,false); show(el.howto,false); show(el.stage,true); show(el.quitBtn,true);
     el.modeLabel.textContent=(opts.daily?"لاعب اليوم":opts.archive?"أرشيف "+opts.archive:
-      "مين ال"+CATS[kind].name+"؟ · "+(mode==="free"?"بلا حدود":"خمن لو تقدر"));
+      (mode==="free"?"بلا حدود":"خمن لو تقدر"));
     el.askInput.placeholder=CATS[kind].placeholder;
     el.shirtHint.hidden=true; el.qmark.hidden=false;
     startRound();
@@ -225,6 +237,11 @@
     });
     el.ans.scrollTop=0;
   }
+  function offTopic(){
+    el.askErr.hidden=false;
+    el.askErr.textContent="السؤال ده بره اللعبة — مالوش علاقة باللاعب ولا بفريقه ولا بمنتخبه ولا ببلده. "+
+      "اسأل سؤال في الكورة زي: «هل هو من مصر؟» أو «هل بيلعب في الدوري الإنجليزي؟».";
+  }
   function notUnderstood(reason){
     el.askErr.hidden=false;
     el.askErr.textContent=reason==="negation"?
@@ -251,6 +268,10 @@
     if(!st||st.over||st.asking) return;
     var raw=el.askInput.value.trim();
     if(!raw) return;
+    /* فلتر الموضوع: السؤال اللي بره اللعبة (أكل، مشروبات، سياسة، رياضة تانية…)
+       يترفض هنا قبل أي اتصال بالذكاء، من غير ما يستهلك الجولة. */
+    var topic=window.Topic?window.Topic.check(raw):{ok:true};
+    if(!topic.ok){ offTopic(); return; }
     var r=window.Parse.parse(raw,st.kind);
     if(r.ok){
       if(st.askedKeys[r.key]){
@@ -283,9 +304,10 @@
         st.asking=false; el.askInput.disabled=false;
         acceptQuestion(raw,key,answer==="أيوة",[],null);
       })
-      .catch(function(){
+      .catch(function(err){
         if(st!==game||st.over) return;
         st.asking=false; el.askInput.disabled=false;
+        if(err&&err.code==="off_topic"){ offTopic(); if(st.left>0) startTimer(); el.askInput.focus(); return; }
         notUnderstood(r.reason);
         if(st.left>0) startTimer();
         el.askInput.focus();
@@ -414,7 +436,8 @@
   function lose(reason){ finish(false,reason); }
   function toModes(){
     st=null; stopTimer(); closeModal();
-    show(el.stage,false); show(el.howto,false); show(el.start,true);
+    show(el.stage,false); show(el.howto,false); show(el.pass,false); show(el.start,true);
+    show(el.quitBtn,false);
     el.modeLabel.textContent="";
     renderHome();
   }
@@ -438,9 +461,9 @@
       navigator.serviceWorker.getRegistrations().then(function(rs){
         rs.forEach(function(r){
           var u=(r.active&&r.active.scriptURL)||(r.installing&&r.installing.scriptURL)||"";
-          if(u.indexOf("sw.js?v=10")<0) r.unregister();
+          if(u.indexOf("sw.js?v=11")<0) r.unregister();
         });
-        return navigator.serviceWorker.register("sw.js?v=10",{updateViaCache:"none"});
+        return navigator.serviceWorker.register("sw.js?v=11",{updateViaCache:"none"});
       }).catch(function(){});
     });
   }
