@@ -29,3 +29,5 @@ node proxy/ask.test.js
 node gemini.test.js
 node parse.test.js
 ```
+
+> الحالة: البروكسي منشور على Vercel والمفتاح مضاف في Production، واللعبة مفعّلة عليه من `config.js` (2026-12-27).
