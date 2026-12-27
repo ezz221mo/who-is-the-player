@@ -60,6 +60,9 @@
       }),
       signal:controller?controller.signal:undefined
     }).then(function(res){
+      if(res.status===422){
+        var e0=new Error("off topic"); e0.code="off_topic"; throw e0;
+      }
       if(!res.ok){
         var e=new Error("gemini proxy "+res.status); e.code="proxy_error"; throw e;
       }
@@ -77,7 +80,47 @@
       clearTimeout(timer); throw err;
     });
   }
-  var api={ask:ask,parseAnswer:parseAnswer,targetFacts:targetFacts,TIMEOUT_MS:TIMEOUT_MS};
+  /* تخمين اسم لاعب من هينتس كلمة واحدة — لمود «تحدي كلمة السر» (الجولة ١).
+     نفس البروكسي، ويرجع {name} بس. أي فشل يرجّع خطأ والتخمين المحلي بيكمّل. */
+  function guessName(opts){
+    opts=opts||{};
+    var url=endpoint(opts);
+    var fetchImpl=opts.fetchImpl||(typeof fetch!=="undefined"?fetch:null);
+    if(!url||!fetchImpl){
+      var e=new Error("gemini proxy not configured"); e.code="not_configured";
+      return Promise.reject(e);
+    }
+    var hints=(opts.hints||[]).slice(0,12).map(function(h){ return String(h).slice(0,40); });
+    if(!hints.length){
+      var e2=new Error("no hints"); e2.code="bad_request";
+      return Promise.reject(e2);
+    }
+    var controller=(typeof AbortController!=="undefined")?new AbortController():null;
+    var timer=null;
+    var timeout=new Promise(function(_,reject){
+      timer=setTimeout(function(){
+        if(controller) controller.abort();
+        var e=new Error("gemini timeout"); e.code="timeout"; reject(e);
+      },opts.timeoutMs||4500);
+    });
+    var request=fetchImpl(url,{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({mode:"guess",hints:hints}),
+      signal:controller?controller.signal:undefined
+    }).then(function(res){
+      if(!res.ok){ var e=new Error("gemini proxy "+res.status); e.code="proxy_error"; throw e; }
+      return res.json();
+    }).then(function(data){
+      var name=data&&data.name?String(data.name).replace(/\s+/g," ").trim().slice(0,60):"";
+      if(!name){ var e=new Error("no name"); e.code="invalid_answer"; throw e; }
+      return name;
+    });
+    return Promise.race([request,timeout]).then(function(name){
+      clearTimeout(timer); return name;
+    },function(err){ clearTimeout(timer); throw err; });
+  }
+  var api={ask:ask,parseAnswer:parseAnswer,targetFacts:targetFacts,guessName:guessName,TIMEOUT_MS:TIMEOUT_MS};
   if(typeof module!=="undefined"&&module.exports) module.exports=api;
   if(typeof window!=="undefined") window.GeminiFallback=api;
 })();
