@@ -54,8 +54,19 @@ async function main() {
     const src = fs.readFileSync(__dirname + "/" + f, "utf8");
     check("لا مفتاح في " + f, !/AIza[0-9A-Za-z_-]{10,}/.test(src) && !/GEMINI_API_KEY\s*[:=]\s*["'][^"']+["']/.test(src));
   }
-  check("config بلا رابط افتراضي مكشوف", /geminiProxyUrl:\s*""/.test(fs.readFileSync(__dirname + "/config.js", "utf8")));
+  check("config رابط بروكسي فقط بلا مفتاح", /geminiProxyUrl:\s*"https:\/\/who-is-the-player-gemini\.vercel\.app\/api\/ask"/.test(fs.readFileSync(__dirname + "/config.js", "utf8")));
 
+
+  // guessName يبعت التخمينات الغلط السابقة للبروكسي
+  let guessSent = null;
+  const guessFetch = async (url, opts) => {
+    guessSent = JSON.parse(opts.body);
+    return { ok: true, json: async () => ({ name: "عمر مرموش" }) };
+  };
+  const gn = await Gemini.guessName({ hints: ["مصري"], previousGuesses: ["محمد صلاح"],
+    endpoint: "https://proxy.example/api/ask", fetchImpl: guessFetch });
+  check("guessName يرجع الاسم الجديد", gn === "عمر مرموش");
+  check("guessName يبعت previousGuesses", JSON.stringify(guessSent.previousGuesses) === JSON.stringify(["محمد صلاح"]));
   console.log((total - fail) + "/" + total + " passed");
   process.exit(fail ? 1 : 0);
 }

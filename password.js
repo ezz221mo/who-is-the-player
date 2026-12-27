@@ -72,7 +72,18 @@
 
   /* تخمين محلي: نضيّق اللاعبين بالكلمات اللي اتقالت، وبعدين نختار الأشهر
      اللي لسه ما خمناهوش. لو مفيش حد مطابق بنرجع null. */
-  function localGuess(pool,hints,guessed){
+  /* تطبيع اسم للمقارنة: عربي موحّد + إزالة «ال» من كل كلمة + مسافات */
+  function nameKey(name){
+    return norm(name).split(" ").filter(Boolean).map(function(w){
+      return w.length>3&&w.indexOf("ال")===0?w.slice(2):w;
+    }).join(" ");
+  }
+  function isRepeat(name,previous){
+    var k=nameKey(name); if(!k) return true;
+    return (previous||[]).some(function(n){ return nameKey(n)===k; });
+  }
+
+  function localGuess(pool,hints,guessed,previousNames){
     var hs=(hints||[]).map(norm).filter(Boolean);
     if(!hs.length) return null;
     var sets=pool.map(function(p){ return {p:p,t:tokenSet(p)}; });
@@ -82,7 +93,9 @@
       var last=hs[hs.length-1];
       cand=sets.filter(function(x){ return !!x.t[last]; });
     }
-    cand=cand.filter(function(x){ return !(guessed&&guessed[x.p.id]); });
+    cand=cand.filter(function(x){
+      return !(guessed&&guessed[x.p.id])&&!isRepeat(x.p.ar,previousNames)&&!isRepeat(x.p.en,previousNames);
+    });
     if(!cand.length) return null;
     cand.sort(function(a,b){ return fame(b.p)-fame(a.p)||a.p.id-b.p.id; });
     return cand[0].p;
@@ -140,7 +153,7 @@
     opts=opts||{};
     onExitFn=opts.onExit||null;
     st={phase:"user-hint",round:1,left:TIME,note:"",
-        hints:[],guess:null,r1Hints:0,r1Got:false,guessed:{},
+        hints:[],guess:null,r1Hints:0,r1Got:false,guessed:{},wrongGuesses:[],
         secret:null,chain:[],idx:0,r2Hints:0,r2Got:false};
     show(el.start,false); show(el.stage,false); show(el.pass,true);
     var q=$("quitBtn"); if(q) q.hidden=true;
@@ -198,7 +211,7 @@
         '<div class="actions"><button type="button" class="btn wide" id="pYes">صح ✓ عرفه</button>'+
         '<button type="button" class="btn ghost wide" id="pNo">غلط ✗ كلمة تانية</button></div></div>';
       $("pYes").onclick=function(){ stopTimer(); st.r1Got=true; st.r1Hints=st.hints.length; endRound1(); };
-      $("pNo").onclick=function(){ stopTimer(); st.note="غلط — هات كلمة تانية"; st.phase="user-hint"; st.guess=null; render(); };
+      $("pNo").onclick=function(){ stopTimer(); rememberWrong(); st.note="غلط — هات كلمة تانية"; st.phase="user-hint"; st.guess=null; render(); };
       return;
     }
     if(st.phase==="round1-done"){
@@ -288,17 +301,30 @@
       },wait);
     });
   }
-  function aiGuess(hints){
-    var g=window.GeminiFallback;
-    if(g&&typeof g.guessName==="function"){
-      return g.guessName({hints:hints}).then(function(name){
-        return name?{name:name}:localPack(hints);
-      },function(){ return localPack(hints); });
-    }
-    return Promise.resolve(localPack(hints));
+  function rememberWrong(){
+    if(st&&st.guess&&st.guess.name&&!isRepeat(st.guess.name,st.wrongGuesses))
+      st.wrongGuesses.push(st.guess.name);
   }
-  function localPack(hints){
-    var p=localGuess(pool(),hints,st.guessed);
+  /* تخمين جديد فقط: نبعت الغلط السابق للبروكسي، ولو رجع اسم مكرر
+     (بأي كتابة) نرفضه ونطلب مختلفًا، وبعد محاولتين نختار بديلًا محليًا.
+     التخمين المكرر عمره ما يتعرض على اللاعب. */
+  function aiGuess(hints){
+    var previous=(st.wrongGuesses||[]).slice();
+    var g=window.GeminiFallback;
+    if(!(g&&typeof g.guessName==="function"))
+      return Promise.resolve(localPack(hints,previous));
+    function attempt(rejected,left){
+      var banned=previous.concat(rejected);
+      return g.guessName({hints:hints,previousGuesses:banned}).then(function(name){
+        if(name&&!isRepeat(name,banned)) return {name:name};
+        if(left>0) return attempt(rejected.concat(name?[name]:[]),left-1);
+        return localPack(hints,banned);
+      },function(){ return localPack(hints,banned); });
+    }
+    return attempt([],2);
+  }
+  function localPack(hints,previous){
+    var p=localGuess(pool(),hints,st.guessed,previous||st.wrongGuesses);
     if(!p) return null;
     st.guessed[p.id]=1;
     return {name:p.ar,sub:p.en};
@@ -337,13 +363,14 @@
     if(st.phase==="app-hint"){ nextAppHint(true); return; }
     if(st.phase==="think"||st.phase==="verdict"){
       token++;
+      if(st.phase==="verdict") rememberWrong();
       st.guess=null; st.phase="user-hint";
       st.note="الوقت عدى — هات كلمة تانية";
       render();
     }
   }
 
-  window.PasswordChallenge={start:start,hintsFor:hintsFor,tokenSet:tokenSet,localGuess:localGuess,fame:fame,pool:pool};
+  window.PasswordChallenge={start:start,hintsFor:hintsFor,tokenSet:tokenSet,localGuess:localGuess,fame:fame,pool:pool,nameKey:nameKey,isRepeat:isRepeat};
   if(typeof module!=="undefined"&&module.exports)
-    module.exports={hintsFor:hintsFor,tokenSet:tokenSet,localGuess:localGuess,fame:fame};
+    module.exports={hintsFor:hintsFor,tokenSet:tokenSet,localGuess:localGuess,fame:fame,nameKey:nameKey,isRepeat:isRepeat};
 })();

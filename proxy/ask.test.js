@@ -53,6 +53,27 @@ async function main() {
     { GEMINI_API_KEY: "test-only-not-a-real-key" });
   check("سؤال فارغ 400", res.statusCode === 400);
 
+
+  // منع تكرار التخمين الغلط في البروكسي: النموذج يكرر صلاح بكتابة مختلفة ثم يجيب مرموش
+  const replies = ["مُحمد الصلاح", "عمر مرموش"];
+  const prompts = [];
+  global.fetch = async (url, opts) => {
+    prompts.push(JSON.parse(opts.body).contents[0].parts[0].text);
+    return { ok: true, json: async () => ({
+      candidates: [{ content: { parts: [{ text: replies.shift() }] } }] }) };
+  };
+  res = await call({ mode: "guess", hints: ["مصري"], previousGuesses: ["محمد صلاح"] },
+    { GEMINI_API_KEY: "test-only-not-a-real-key" });
+  check("بروكسي يرفض المكرر ويرجع الجديد", res.statusCode === 200 && JSON.parse(res.body).name === "عمر مرموش");
+  check("البرومبت فيه قائمة الغلط السابق", prompts[0].includes("محمد صلاح") && prompts[0].includes("ممنوع تكرار"));
+  check("إعادة الطلب ضافت المرفوض للقائمة", prompts.length === 2 && prompts[1].includes("مُحمد الصلاح"));
+
+  // لو النموذج أصر على التكرار: 502 ولا اسم مكرر يطلع
+  global.fetch = async () => ({ ok: true, json: async () => ({
+    candidates: [{ content: { parts: [{ text: "محمد صلاح" }] } }] }) });
+  res = await call({ mode: "guess", hints: ["مصري"], previousGuesses: ["محمد صلاح"] },
+    { GEMINI_API_KEY: "test-only-not-a-real-key" });
+  check("إصرار التكرار يرجع 502 بلا اسم", res.statusCode === 502 && !res.body.includes("صلاح"));
   console.log((total - fail) + "/" + total + " passed");
   process.exit(fail ? 1 : 0);
 }

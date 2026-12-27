@@ -8,7 +8,8 @@
  *
  * العقد:
  *   POST {question, kind, target} -> {answer: "أيوة" | "لا"} فقط
- *   POST {mode:"guess", hints:[..]} -> {name: "اسم لاعب"} فقط (مود تحدي كلمة السر)
+ *   POST {mode:"guess", hints:[..], previousGuesses:[..]} -> {name} فقط،
+ *        وممنوع تكرار أي اسم في previousGuesses (تخمينات غلط سابقة)
  * أي رد آخر من النموذج يُرفض، فلا شرح ولا تسريب لبيانات الهدف في الرد.
  * السؤال اللي بره اللعبة (مش عن اللاعب/الفريق/المنتخب/الدولة) بيترفض هنا
  * كمان بـ422 {error:"off_topic"}، مش بس في اللعبة نفسها.
@@ -42,10 +43,29 @@ function buildPrompt(kind, target, question) {
     "لو السؤال بره اللعبة أو بره الكورة (أكل، مشروبات، موسيقى، سياسة، رياضة تانية، تفضيلات شخصية مالهاش علاقة بالكورة) " +
     "رد بـ" + OFF_TOPIC + " بس. غير كده أجب بناءً على البيانات، وبكلمة واحدة فقط: أيوة أو لا. ممنوع أي شرح.";
 }
-function buildGuessPrompt(hints) {
+/* تطبيع اسم للمقارنة: همزات/تاء مربوطة/ياء/تشكيل + إزالة «ال» */
+function nameKey(name) {
+  return String(name == null ? "" : name)
+    .replace(/[\u064B-\u0652\u0670\u0640]/g, "")
+    .replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه")
+    .replace(/ؤ/g, "و").replace(/ئ/g, "ي")
+    .toLowerCase().replace(/[^\u0621-\u064Aa-z0-9]+/g, " ").trim()
+    .split(" ").filter(Boolean)
+    .map(function (w) { return w.length > 3 && w.indexOf("ال") === 0 ? w.slice(2) : w; })
+    .join(" ");
+}
+function isRepeat(name, previous) {
+  var k = nameKey(name); if (!k) return true;
+  return (previous || []).some(function (n) { return nameKey(n) === k; });
+}
+function buildGuessPrompt(hints, previousGuesses) {
+  var banned = (previousGuesses || []).filter(Boolean);
   return "كلمات واحدة بتوصف لاعب كرة قدم (ممكن توصف اللاعب أو فريقه أو منتخبه أو بلده):\n" +
     hints.join(" · ") +
-    "\nخمّن لاعب كرة قدم واحد بس ينطبق عليه الكلام. رد باسم اللاعب فقط، بالعربي أو الإنجليزي، من غير أي شرح أو ترقيم.";
+    (banned.length
+      ? "\nتخمينات سابقة غلط، ممنوع تكرار أي اسم منها بأي كتابة: " + banned.join("، ") + "."
+      : "") +
+    "\nخمّن لاعب كرة قدم واحد بس مختلف ينطبق عليه الكلام. رد باسم اللاعب فقط، بالعربي أو الإنجليزي، من غير أي شرح أو ترقيم.";
 }
 async function askGemini(apiKey, model, kind, target, question, fetchImpl) {
   var controller = new AbortController();
@@ -91,7 +111,7 @@ function readBody(req) {
     req.on("error", reject);
   });
 }
-async function guessPlayer(apiKey, model, hints, fetchImpl) {
+async function guessPlayer(apiKey, model, hints, fetchImpl, previousGuesses) {
   var controller = new AbortController();
   var timer = setTimeout(function () { controller.abort(); }, 3500);
   try {
@@ -103,7 +123,7 @@ async function guessPlayer(apiKey, model, hints, fetchImpl) {
         headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: "أنت لاعب في لعبة تخمين لاعبين. ردك اسم لاعب واحد فقط، من غير أي كلام تاني." }] },
-          contents: [{ role: "user", parts: [{ text: buildGuessPrompt(hints) }] }],
+          contents: [{ role: "user", parts: [{ text: buildGuessPrompt(hints, previousGuesses) }] }],
           generationConfig: { temperature: 0.4, maxOutputTokens: 24 }
         }),
         signal: controller.signal
@@ -146,8 +166,19 @@ async function handler(req, res) {
       return String(h == null ? "" : h).slice(0, 40);
     }).filter(Boolean) : [];
     if (!hints.length) return send(400, { error: "bad_request" });
+    var previousGuesses = Array.isArray(body.previousGuesses)
+      ? body.previousGuesses.slice(0, 20).map(function (n) {
+          return String(n == null ? "" : n).replace(/\s+/g, " ").trim().slice(0, 60);
+        }).filter(Boolean)
+      : [];
     try {
-      var guess = await guessPlayer(apiKey, model, hints, fetch);
+      var banned = previousGuesses.slice(), guess = null;
+      for (var attempt = 0; attempt < 3; attempt++) {
+        guess = await guessPlayer(apiKey, model, hints, fetch, banned);
+        if (guess && !isRepeat(guess, banned)) break;
+        if (guess) banned.push(guess);
+        guess = null;
+      }
       if (!guess) return send(502, { error: "invalid_answer" });
       return send(200, { name: guess });
     } catch (e) {
@@ -174,5 +205,6 @@ async function handler(req, res) {
 module.exports = handler;
 module.exports._test = {
   parseAnswer: parseAnswer, buildPrompt: buildPrompt, buildGuessPrompt: buildGuessPrompt,
-  askGemini: askGemini, guessPlayer: guessPlayer, OFF_TOPIC: OFF_TOPIC
+  askGemini: askGemini, guessPlayer: guessPlayer, OFF_TOPIC: OFF_TOPIC,
+  nameKey: nameKey, isRepeat: isRepeat
 };

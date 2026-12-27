@@ -91,6 +91,8 @@
       return Promise.reject(e);
     }
     var hints=(opts.hints||[]).slice(0,12).map(function(h){ return String(h).slice(0,40); });
+    var previousGuesses=(opts.previousGuesses||[]).slice(0,20)
+      .map(function(n){ return String(n).replace(/\s+/g," ").trim().slice(0,60); }).filter(Boolean);
     if(!hints.length){
       var e2=new Error("no hints"); e2.code="bad_request";
       return Promise.reject(e2);
@@ -106,7 +108,7 @@
     var request=fetchImpl(url,{
       method:"POST",
       headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({mode:"guess",hints:hints}),
+      body:JSON.stringify({mode:"guess",hints:hints,previousGuesses:previousGuesses}),
       signal:controller?controller.signal:undefined
     }).then(function(res){
       if(!res.ok){ var e=new Error("gemini proxy "+res.status); e.code="proxy_error"; throw e; }

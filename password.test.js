@@ -40,5 +40,16 @@ var a=E.localGuess(P,["أوروبي","المدفعجية","جناح"],gg);
 if(a) gg[a.id]=1;
 var b=E.localGuess(P,["أوروبي","المدفعجية","جناح"],gg);
 if(a&&b&&a.id===b.id) bad("same guess repeated");
+/* منع تكرار التخمين الغلط: نفس الاسم بأي كتابة مرفوض */
+if(!E.isRepeat("محمد صلاح",["محمد صلاح"])) bad("repeat exact not detected");
+if(!E.isRepeat("مُحَمَّد صَلَاح",["محمد صلاح"])) bad("repeat diacritics not detected");
+if(!E.isRepeat("محمد الصلاح",["محمد صلاح"])) bad("repeat al- not detected");
+if(!E.isRepeat("Mohamed Salah",["mohamed salah"])) bad("repeat latin case not detected");
+if(E.isRepeat("عمر مرموش",["محمد صلاح"])) bad("different name flagged repeat");
+/* التخمين المحلي ما يرجعش اسم غلط سابق حتى لو الأشهر */
+var lg=E.localGuess(P,["مصري","الريدز"],{},["محمد صلاح"]);
+if(lg&&lg.ar==="محمد صلاح") bad("localGuess repeated wrong name");
+var lg2=E.localGuess(P,["مصري","الريدز"],{},["مُحمد الصلاح"]);
+if(lg2&&lg2.ar==="محمد صلاح") bad("localGuess repeated wrong name variant");
 console.log(fails?("FAILED "+fails):"password.test: all passed ("+P.length+" players)");
 process.exit(fails?1:0);
