@@ -51,5 +51,19 @@ var lg=E.localGuess(P,["مصري","الريدز"],{},["محمد صلاح"]);
 if(lg&&lg.ar==="محمد صلاح") bad("localGuess repeated wrong name");
 var lg2=E.localGuess(P,["مصري","الريدز"],{},["مُحمد الصلاح"]);
 if(lg2&&lg2.ar==="محمد صلاح") bad("localGuess repeated wrong name variant");
+/* v13: صلاح بأي صيغة مكرر بعد غلط، والمناقض للهنت ما يتعرضش */
+["صلاح","مو صلاح","Mohamed Salah","Mo Salah"].forEach(function(n){
+  var v=E.validateGuess(P,n,["مصري"],["محمد صلاح"]);
+  if(v.ok||v.reason!=="repeat") bad("Salah alias repeat not rejected: "+n+" "+v.reason);
+});
+var contra=E.validateGuess(P,"محمد صلاح",["أفريقي","أوروبي"],[]);
+if(contra.ok||contra.reason!=="contradiction") bad("Salah contradiction not rejected");
+var contra2=E.validateGuess(P,"محمد صلاح",["أوروبي"],[]);
+if(contra2.ok) bad("European hint accepted Salah");
+var okSalah=E.validateGuess(P,"صلاح",["أفريقي","مصري"],[]);
+if(!okSalah.ok||okSalah.player.ar!=="محمد صلاح") bad("Salah valid African rejected");
+if(E.localGuess(P,["أفريقي","أوروبي"],{},[])!==null) bad("localGuess contradiction fallback returned player");
+var noSalah=E.localGuess(P,["أفريقي","مصري"],{},["صلاح"]);
+if(noSalah&&noSalah.ar==="محمد صلاح") bad("localGuess repeated Salah alias");
 console.log(fails?("FAILED "+fails):"password.test: all passed ("+P.length+" players)");
 process.exit(fails?1:0);

@@ -59,11 +59,13 @@
   function tokenSet(p){
     var t={};
     hintsFor(p).forEach(function(h){ t[norm(h)]=1; });
-    t[norm(p.nat)]=1;
-    t[norm(p.cont)]=1;
-    t[norm(p.league)]=1;
-    t[norm(p.pos)]=1;
-    t[norm(p.club)]=1;
+    t[norm(p.nat)]=1; if(NAT_ADJ[p.nat]) t[norm(NAT_ADJ[p.nat])]=1;
+    t[norm(p.cont)]=1; if(CONT_ADJ[p.cont]) t[norm(CONT_ADJ[p.cont])]=1;
+    t[norm(p.league)]=1; if(LEAGUE_ADJ[p.league]) t[norm(LEAGUE_ADJ[p.league])]=1;
+    t[norm(p.pos)]=1; if(POS_HINT[p.pos]) t[norm(POS_HINT[p.pos])]=1;
+    t[norm(p.club)]=1; if(CLUB_HINT[p.club]) t[norm(CLUB_HINT[p.club])]=1;
+    if(SKIN_HINT[p.skin]) t[norm(SKIN_HINT[p.skin])]=1;
+    if(HAIR_HINT[p.hair]) t[norm(HAIR_HINT[p.hair])]=1;
     if(p.retired){ t[norm("اعتزل")]=1; t[norm("معتزل")]=1; } else t[norm("حالي")]=1;
     if(p.ballon) t[norm("الكره الذهبيه")]=1;
     if(p.beard){ t[norm("لحيه")]=1; t[norm("دقن")]=1; }
@@ -83,18 +85,56 @@
     return (previous||[]).some(function(n){ return nameKey(n)===k; });
   }
 
+  var NAME_ALIASES={"مو صلاح":"محمد صلاح","صلاح":"محمد صلاح","mohamed salah":"محمد صلاح","mo salah":"محمد صلاح","salah":"محمد صلاح"};
+  function findPlayerByName(pool,name){
+    var raw=norm(name), alias=NAME_ALIASES[raw]||NAME_ALIASES[nameKey(name)];
+    var key=nameKey(alias||name); if(!key) return null;
+    var exact=(pool||[]).filter(function(p){ return nameKey(p.ar)===key||nameKey(p.en)===key; });
+    if(exact.length===1) return exact[0];
+    var kt=key.split(" ");
+    var partial=(pool||[]).filter(function(p){
+      return [p.ar,p.en].some(function(n){
+        var nt=nameKey(n).split(" ");
+        return kt.every(function(w){ return nt.indexOf(w)>=0; }) ||
+               nt.every(function(w){ return kt.indexOf(w)>=0; });
+      });
+    });
+    return partial.length===1?partial[0]:null;
+  }
+  function knownHintTokens(pool,hints){
+    var sets=(pool||[]).map(function(p){ return tokenSet(p); }), out=[];
+    (hints||[]).forEach(function(h){
+      norm(h).split(" ").filter(Boolean).forEach(function(w){
+        if(sets.some(function(t){ return !!t[w]; })&&out.indexOf(w)<0) out.push(w);
+      });
+    });
+    return out;
+  }
+  function validateGuess(pool,name,hints,previousNames){
+    var p=findPlayerByName(pool,name);
+    if(!p) return {ok:false,reason:"unknown",player:null};
+    var banned=(previousNames||[]).map(function(n){ return findPlayerByName(pool,n); }).filter(Boolean);
+    if(isRepeat(name,previousNames)||isRepeat(p.ar,previousNames)||isRepeat(p.en,previousNames)||
+       banned.some(function(x){ return x.id===p.id; }))
+      return {ok:false,reason:"repeat",player:p};
+    var t=tokenSet(p), known=knownHintTokens(pool,hints);
+    if(!known.every(function(h){ return !!t[h]; }))
+      return {ok:false,reason:"contradiction",player:p};
+    return {ok:true,reason:"ok",player:p};
+  }
+
   function localGuess(pool,hints,guessed,previousNames){
     var hs=(hints||[]).map(norm).filter(Boolean);
     if(!hs.length) return null;
+    var known=knownHintTokens(pool,hints);
+    if(!known.length) return null;
     var sets=pool.map(function(p){ return {p:p,t:tokenSet(p)}; });
-    var all=sets.filter(function(x){ return hs.every(function(h){ return !!x.t[h]; }); });
-    var cand=all;
-    if(!cand.length){
-      var last=hs[hs.length-1];
-      cand=sets.filter(function(x){ return !!x.t[last]; });
-    }
+    var cand=sets.filter(function(x){ return known.every(function(h){ return !!x.t[h]; }); });
+    var bannedIds=(previousNames||[]).map(function(n){ return findPlayerByName(pool,n); })
+      .filter(Boolean).map(function(p){ return p.id; });
     cand=cand.filter(function(x){
-      return !(guessed&&guessed[x.p.id])&&!isRepeat(x.p.ar,previousNames)&&!isRepeat(x.p.en,previousNames);
+      return !(guessed&&guessed[x.p.id])&&bannedIds.indexOf(x.p.id)<0&&
+        !isRepeat(x.p.ar,previousNames)&&!isRepeat(x.p.en,previousNames);
     });
     if(!cand.length) return null;
     cand.sort(function(a,b){ return fame(b.p)-fame(a.p)||a.p.id-b.p.id; });
@@ -302,8 +342,11 @@
     });
   }
   function rememberWrong(){
-    if(st&&st.guess&&st.guess.name&&!isRepeat(st.guess.name,st.wrongGuesses))
-      st.wrongGuesses.push(st.guess.name);
+    if(!st||!st.guess||!st.guess.name) return;
+    var p=st.guess.player||findPlayerByName(pool(),st.guess.name);
+    if(p) st.guessed[p.id]=1;
+    if(!isRepeat(st.guess.name,st.wrongGuesses)) st.wrongGuesses.push(st.guess.name);
+    if(p&&!isRepeat(p.ar,st.wrongGuesses)) st.wrongGuesses.push(p.ar);
   }
   /* تخمين جديد فقط: نبعت الغلط السابق للبروكسي، ولو رجع اسم مكرر
      (بأي كتابة) نرفضه ونطلب مختلفًا، وبعد محاولتين نختار بديلًا محليًا.
@@ -315,19 +358,20 @@
       return Promise.resolve(localPack(hints,previous));
     function attempt(rejected,left){
       var banned=previous.concat(rejected);
-      return g.guessName({hints:hints,previousGuesses:banned}).then(function(name){
-        if(name&&!isRepeat(name,banned)) return {name:name};
+      return g.guessName({hints:hints.slice(),previousGuesses:banned.slice()}).then(function(name){
+        var v=name?validateGuess(pool(),name,hints,banned):{ok:false};
+        if(v.ok) return {name:v.player.ar,sub:v.player.en,player:v.player};
         if(left>0) return attempt(rejected.concat(name?[name]:[]),left-1);
-        return localPack(hints,banned);
+        return localPack(hints,banned.concat(name?[name]:[]));
       },function(){ return localPack(hints,banned); });
     }
-    return attempt([],2);
+    return attempt([],4);
   }
   function localPack(hints,previous){
     var p=localGuess(pool(),hints,st.guessed,previous||st.wrongGuesses);
     if(!p) return null;
     st.guessed[p.id]=1;
-    return {name:p.ar,sub:p.en};
+    return {name:p.ar,sub:p.en,player:p};
   }
 
   /* ---------- الجولة ٢ ---------- */
@@ -370,7 +414,7 @@
     }
   }
 
-  window.PasswordChallenge={start:start,hintsFor:hintsFor,tokenSet:tokenSet,localGuess:localGuess,fame:fame,pool:pool,nameKey:nameKey,isRepeat:isRepeat};
+  window.PasswordChallenge={start:start,hintsFor:hintsFor,tokenSet:tokenSet,localGuess:localGuess,fame:fame,pool:pool,nameKey:nameKey,isRepeat:isRepeat,findPlayerByName:findPlayerByName,validateGuess:validateGuess,knownHintTokens:knownHintTokens};
   if(typeof module!=="undefined"&&module.exports)
-    module.exports={hintsFor:hintsFor,tokenSet:tokenSet,localGuess:localGuess,fame:fame,nameKey:nameKey,isRepeat:isRepeat};
+    module.exports={hintsFor:hintsFor,tokenSet:tokenSet,localGuess:localGuess,fame:fame,nameKey:nameKey,isRepeat:isRepeat,findPlayerByName:findPlayerByName,validateGuess:validateGuess,knownHintTokens:knownHintTokens};
 })();

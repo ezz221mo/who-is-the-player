@@ -90,8 +90,8 @@
       var e=new Error("gemini proxy not configured"); e.code="not_configured";
       return Promise.reject(e);
     }
-    var hints=(opts.hints||[]).slice(0,12).map(function(h){ return String(h).slice(0,40); });
-    var previousGuesses=(opts.previousGuesses||[]).slice(0,20)
+    var hints=(opts.hints||[]).slice(0,50).map(function(h){ return String(h).slice(0,40); });
+    var previousGuesses=(opts.previousGuesses||[]).slice(0,100)
       .map(function(n){ return String(n).replace(/\s+/g," ").trim().slice(0,60); }).filter(Boolean);
     if(!hints.length){
       var e2=new Error("no hints"); e2.code="bad_request";
@@ -103,7 +103,7 @@
       timer=setTimeout(function(){
         if(controller) controller.abort();
         var e=new Error("gemini timeout"); e.code="timeout"; reject(e);
-      },opts.timeoutMs||4500);
+      },opts.timeoutMs||12000);
     });
     var request=fetchImpl(url,{
       method:"POST",

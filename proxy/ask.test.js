@@ -74,6 +74,12 @@ async function main() {
   res = await call({ mode: "guess", hints: ["مصري"], previousGuesses: ["محمد صلاح"] },
     { GEMINI_API_KEY: "test-only-not-a-real-key" });
   check("إصرار التكرار يرجع 502 بلا اسم", res.statusCode === 502 && !res.body.includes("صلاح"));
+  // صلاح بصيغة مختصرة مكرر، وكل الهنتات في البرومبت
+  const replies2=["صلاح","عمر مرموش"]; const prompts2=[];
+  global.fetch=async(url,opts)=>{prompts2.push(JSON.parse(opts.body).contents[0].parts[0].text);return{ok:true,json:async()=>({candidates:[{content:{parts:[{text:replies2.shift()}]}}]})};};
+  res=await call({mode:"guess",hints:["أفريقي","مصري","جناح"],previousGuesses:["محمد صلاح"]},{GEMINI_API_KEY:"test-only-not-a-real-key"});
+  check("بروكسي يرفض صلاح المختصر",res.statusCode===200&&JSON.parse(res.body).name==="عمر مرموش");
+  check("البرومبت فيه كل الهنتات إلزامية",prompts2[0].includes("أفريقي")&&prompts2[0].includes("مصري")&&prompts2[0].includes("جناح")&&prompts2[0].includes("شروط إلزامية"));
   console.log((total - fail) + "/" + total + " passed");
   process.exit(fail ? 1 : 0);
 }

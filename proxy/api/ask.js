@@ -54,18 +54,28 @@ function nameKey(name) {
     .map(function (w) { return w.length > 3 && w.indexOf("ال") === 0 ? w.slice(2) : w; })
     .join(" ");
 }
+var NAME_ALIASES = {"مو صلاح":"محمد صلاح","صلاح":"محمد صلاح","mohamed salah":"محمد صلاح","mo salah":"محمد صلاح","salah":"محمد صلاح"};
+function canonicalName(name) {
+  var k = nameKey(name);
+  return nameKey(NAME_ALIASES[k] || name);
+}
 function isRepeat(name, previous) {
-  var k = nameKey(name); if (!k) return true;
-  return (previous || []).some(function (n) { return nameKey(n) === k; });
+  var k = canonicalName(name); if (!k) return true;
+  return (previous || []).some(function (n) {
+    var pk = canonicalName(n);
+    return pk === k || pk.split(" ").every(function(w){ return k.split(" ").indexOf(w)>=0; }) ||
+      k.split(" ").every(function(w){ return pk.split(" ").indexOf(w)>=0; });
+  });
 }
 function buildGuessPrompt(hints, previousGuesses) {
   var banned = (previousGuesses || []).filter(Boolean);
   return "كلمات واحدة بتوصف لاعب كرة قدم (ممكن توصف اللاعب أو فريقه أو منتخبه أو بلده):\n" +
-    hints.join(" · ") +
+    hints.map(function(h,i){ return (i+1)+". "+h; }).join("\n") +
     (banned.length
       ? "\nتخمينات سابقة غلط، ممنوع تكرار أي اسم منها بأي كتابة: " + banned.join("، ") + "."
       : "") +
-    "\nخمّن لاعب كرة قدم واحد بس مختلف ينطبق عليه الكلام. رد باسم اللاعب فقط، بالعربي أو الإنجليزي، من غير أي شرح أو ترقيم.";
+    "\nكل الهينتس اللي فوق شروط إلزامية معًا، مش اختيارات: ممنوع تخمّن لاعب يناقض أي هينت واحد منها، خصوصًا القارة والجنسية والفريق والدوري والمركز. " +
+    "خمّن لاعب كرة قدم واحد بس مختلف ينطبق عليه كل الكلام. رد باسم اللاعب الكامل فقط، بالعربي أو الإنجليزي، من غير أي شرح أو ترقيم.";
 }
 async function askGemini(apiKey, model, kind, target, question, fetchImpl) {
   var controller = new AbortController();
@@ -162,12 +172,12 @@ async function handler(req, res) {
   catch (e) { return send(400, { error: "bad_json" }); }
   var model = process.env.GEMINI_MODEL || "gemini-2.5-flash-lite";
   if (body.mode === "guess") {
-    var hints = Array.isArray(body.hints) ? body.hints.slice(0, 12).map(function (h) {
+    var hints = Array.isArray(body.hints) ? body.hints.slice(0, 50).map(function (h) {
       return String(h == null ? "" : h).slice(0, 40);
     }).filter(Boolean) : [];
     if (!hints.length) return send(400, { error: "bad_request" });
     var previousGuesses = Array.isArray(body.previousGuesses)
-      ? body.previousGuesses.slice(0, 20).map(function (n) {
+      ? body.previousGuesses.slice(0, 100).map(function (n) {
           return String(n == null ? "" : n).replace(/\s+/g, " ").trim().slice(0, 60);
         }).filter(Boolean)
       : [];

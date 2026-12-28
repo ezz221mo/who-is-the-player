@@ -67,6 +67,11 @@ async function main() {
     endpoint: "https://proxy.example/api/ask", fetchImpl: guessFetch });
   check("guessName يرجع الاسم الجديد", gn === "عمر مرموش");
   check("guessName يبعت previousGuesses", JSON.stringify(guessSent.previousGuesses) === JSON.stringify(["محمد صلاح"]));
+  const manyHints=Array.from({length:30},(_,i)=>"هنت"+i);
+  const manyPrev=Array.from({length:40},(_,i)=>"غلط"+i);
+  await Gemini.guessName({hints:manyHints,previousGuesses:manyPrev,endpoint:"https://proxy.example/api/ask",fetchImpl:guessFetch});
+  check("guessName يبعت كل الهنتات", JSON.stringify(guessSent.hints)===JSON.stringify(manyHints));
+  check("guessName يبعت كل الغلط السابق", JSON.stringify(guessSent.previousGuesses)===JSON.stringify(manyPrev));
   console.log((total - fail) + "/" + total + " passed");
   process.exit(fail ? 1 : 0);
 }
