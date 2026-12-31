@@ -80,6 +80,7 @@ async function main() {
   res=await call({mode:"guess",hints:["أفريقي","مصري","جناح"],previousGuesses:["محمد صلاح"]},{GEMINI_API_KEY:"test-only-not-a-real-key"});
   check("بروكسي يرفض صلاح المختصر",res.statusCode===200&&JSON.parse(res.body).name==="عمر مرموش");
   check("البرومبت فيه كل الهنتات إلزامية",prompts2[0].includes("أفريقي")&&prompts2[0].includes("مصري")&&prompts2[0].includes("جناح")&&prompts2[0].includes("شروط إلزامية"));
+  check("البرومبت بيعرّف محلي وكيرلي",prompts2[0].includes("«محلي» يعني مصري")&&prompts2[0].includes("«كيرلي»"));
   console.log((total - fail) + "/" + total + " passed");
   process.exit(fail ? 1 : 0);
 }

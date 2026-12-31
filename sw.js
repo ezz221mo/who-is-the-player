@@ -1,7 +1,7 @@
-var CACHE="malaab-v13";
-var ASSETS=["./","./index.html","./style.css?v=13","./app.js?v=13","./players.js?v=13",
-"./appearance.js?v=13","./teams.js?v=13","./nations.js?v=13","./entities.js?v=13",
-"./question-bank.js?v=13","./lexicon.js?v=13","./topic.js?v=13","./password.js?v=13","./parse.js?v=13","./config.js?v=13","./gemini.js?v=13","./match.js?v=13","./bg.svg","./favicon.svg","./ball.svg","./ball-pattern.svg",
+var CACHE="malaab-v14";
+var ASSETS=["./","./index.html","./style.css?v=14","./app.js?v=14","./players.js?v=14",
+"./appearance.js?v=14","./teams.js?v=14","./nations.js?v=14","./entities.js?v=14",
+"./question-bank.js?v=14","./lexicon.js?v=14","./topic.js?v=14","./password.js?v=14","./parse.js?v=14","./config.js?v=14","./gemini.js?v=14","./match.js?v=14","./bg.svg","./favicon.svg","./ball.svg","./ball-pattern.svg",
 "./manifest.json","./apple-touch-icon.png","./icon-192.png","./icon-512.png"];
 self.addEventListener("install",function(e){
   e.waitUntil(caches.open(CACHE).then(function(c){

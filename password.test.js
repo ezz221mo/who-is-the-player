@@ -65,5 +65,55 @@ if(!okSalah.ok||okSalah.player.ar!=="محمد صلاح") bad("Salah valid Africa
 if(E.localGuess(P,["أفريقي","أوروبي"],{},[])!==null) bad("localGuess contradiction fallback returned player");
 var noSalah=E.localGuess(P,["أفريقي","مصري"],{},["صلاح"]);
 if(noSalah&&noSalah.ar==="محمد صلاح") bad("localGuess repeated Salah alias");
+
+/* v14: حد التلميحات ٢٠، وكل التلميحات المتراكمة شروط مع بعض (أمثلة عز) */
+if(E.MAX_HINTS!==20) bad("MAX_HINTS is not 20: "+E.MAX_HINTS);
+P.forEach(function(p){ if(E.hintsFor(p).length>20) bad(p.ar+" hint chain over 20"); });
+/* مصري + أسمر + كيرلي: شيكابالا أقرع، فممنوع يطلع */
+var shika=E.validateGuess(P,"شيكابالا",["مصري","أسمر","كيرلي"],[]);
+if(shika.ok||shika.reason!=="contradiction") bad("Shikabala accepted for curly hint: "+shika.reason);
+var curlyLocal=E.localGuess(P,["مصري","أسمر","كيرلي"],{},[]);
+if(curlyLocal&&curlyLocal.ar==="شيكابالا") bad("localGuess returned Shikabala for curly hint");
+if(curlyLocal&&!E.validateGuess(P,curlyLocal.ar,["مصري","أسمر","كيرلي"],[]).ok)
+  bad("localGuess curly result contradicts hints: "+curlyLocal.ar);
+var salahCurly=E.validateGuess(P,"محمد صلاح",["مصري","كيرلي"],[]);
+if(!salahCurly.ok) bad("Salah rejected for مصري+كيرلي");
+/* «محلي» يعني مصري/بيلعب في مصر: رونالدو نازاريو والبرازيليين ممنوعين */
+var r9=E.validateGuess(P,"رونالدو نازاريو",["محلي"],[]);
+if(r9.ok||r9.reason!=="contradiction") bad("Ronaldo Nazario accepted for محلي: "+r9.reason);
+var localGuess=E.localGuess(P,["محلي"],{},[]);
+if(!localGuess||!E.isLocal(localGuess)) bad("localGuess محلي returned non-local: "+(localGuess&&localGuess.ar));
+if(localGuess&&localGuess.nat==="البرازيل") bad("localGuess محلي returned Brazilian");
+var maaloul=E.validateGuess(P,"علي معلول",["محلي"],[]);
+if(!maaloul.ok) bad("Ali Maaloul (plays in Egypt) rejected for محلي");
+/* «أسمر» تشمل البشرة الداكنة كمان */
+var saka=E.validateGuess(P,"بوكايو ساكا",["أسمر"],[]);
+if(!saka.ok) bad("Saka rejected for أسمر");
+
+/* v14 بأمثلة مختلفة: تراكم التلميحات كلها شروط مع بعض */
+function guessMatches(hints){
+  var g=E.localGuess(P,hints,{},[]);
+  if(!g) return null;
+  if(!E.validateGuess(P,g.ar,hints,[]).ok) bad("localGuess contradicts hints "+hints.join("+")+" -> "+g.ar);
+  return g;
+}
+var h1=guessMatches(["أوروبي","أشقر","طويل"]);
+if(!h1||h1.ar!=="إيرلينج هالاند") bad("أوروبي+أشقر+طويل -> "+(h1&&h1.ar));
+if(E.validateGuess(P,"محمد صلاح",["أوروبي","أشقر","طويل"],[]).ok) bad("Salah accepted for European blond tall");
+var h2=guessMatches(["برازيلي","كيرلي"]);
+if(!h2||h2.ar!=="فينيسيوس جونيور") bad("برازيلي+كيرلي -> "+(h2&&h2.ar));
+if(E.validateGuess(P,"نيمار",["برازيلي","كيرلي"],[]).ok) bad("Neymar accepted for curly hint");
+var h3=guessMatches(["إنجليزي","أسمر","جناح"]);
+if(!h3||h3.ar!=="بوكايو ساكا") bad("إنجليزي+أسمر+جناح -> "+(h3&&h3.ar));
+var h4=guessMatches(["محلي","أهلاوي","تونسي"]);
+if(!h4||h4.ar!=="علي معلول") bad("محلي+أهلاوي+تونسي -> "+(h4&&h4.ar));
+if(E.validateGuess(P,"تيبو كورتوا",["محلي","حارس"],[]).ok) bad("Courtois accepted for محلي");
+var h5=guessMatches(["محلي","حارس"]);
+if(!h5||h5.ar!=="محمد الشناوي") bad("محلي+حارس -> "+(h5&&h5.ar));
+if(E.validateGuess(P,"كيليان مبابي",["فرنسي","أصلع"],[]).ok) bad("Mbappe accepted for bald hint");
+/* أكتر من ٥ تلميحات متراكمة لسه شغالة ومطابقة كلها */
+var six=["أوروبي","نرويجي","مهاجم","أشقر","طويل","حالي"];
+var h6=guessMatches(six);
+if(!h6||h6.ar!=="إيرلينج هالاند") bad("6 cumulative hints -> "+(h6&&h6.ar));
 console.log(fails?("FAILED "+fails):"password.test: all passed ("+P.length+" players)");
 process.exit(fails?1:0);

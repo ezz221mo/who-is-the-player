@@ -9,6 +9,7 @@
   "use strict";
   var AR="٠١٢٣٤٥٦٧٨٩";
   var TIME=30;
+  var MAX_HINTS=20; /* حد التلميحات في الجولة: ٢٠، والجولة ما تنتهيش قبلها */
   function arn(n){ return String(n).split("").map(function(d){ return AR[+d]||d; }).join(""); }
   function $(id){ return document.getElementById(id); }
   function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){
@@ -20,6 +21,14 @@
       norm=L.norm||function(s){ return String(s||"").trim(); };
 
   var HAIR_HINT={"أسود":"أسود","بني":"بني","أشقر":"أشقر","أحمر":"أحمر","أصلع":"أصلع","رمادي":"رمادي"};
+
+  /* شعر كيرلي/مجعّد — صفة شكل معروفة للاعبين دول، و«كيرلي» هينت
+     لازم يطابقها التخمين، فالأصلع/الأقرع ما يطلعش مع هينت كيرلي. */
+  var CURLY={"محمد صلاح":1,"فينيسيوس جونيور":1,"لامين يامال":1,"نيكو ويليامز":1};
+  function isCurly(p){ return !!CURLY[p.ar]; }
+  /* «محلي» في لعبة مصرية يعني مصري أو بيلعب في مصر (الدوري المصري)،
+     مش لاعب أجنبي بره مصر. */
+  function isLocal(p){ return p.nat==="مصر"||p.league==="الدوري المصري"; }
 
   /* نجومية اللاعب — بتحدد مين التطبيق يختاره ومين يخمّنه الأول */
   var TIER={"ريال مدريد":5,"برشلونة":5,"مانشستر سيتي":5,"ليفربول":5,"مانشستر يونايتد":5,
@@ -52,7 +61,16 @@
     if(p.height>=188) add("طويل"); else if(p.height<178) add("قصير"); else add("متوسط");
     add(arn(p.shirt));
     add(p.club);
-    return out;
+    if(isLocal(p)) add("محلي");
+    if(isCurly(p)) add("كيرلي");
+    if(p.skin==="سمراء"||p.skin==="داكنة") add("أسمر");
+    /* هينتس إضافية في الآخر عشان سلسلة الجولة ٢ توصل لحد ٢٠ */
+    if(p.age) add(arn(p.age));
+    if(p.height) add(arn(p.height));
+    var first=String(p.ar||"").trim().charAt(0);
+    if(first) add(first);
+    add(arn(String(p.ar||"").replace(/\s+/g,"").length));
+    return out.slice(0,MAX_HINTS);
   }
 
   /* كلمات اللاعب بعد التطبيع — بيها التطبيق يفهم هينتس اللاعب في الجولة ٢ */
@@ -68,7 +86,18 @@
     if(HAIR_HINT[p.hair]) t[norm(HAIR_HINT[p.hair])]=1;
     if(p.retired){ t[norm("اعتزل")]=1; t[norm("معتزل")]=1; } else t[norm("حالي")]=1;
     if(p.ballon) t[norm("الكره الذهبيه")]=1;
-    if(p.beard){ t[norm("لحيه")]=1; t[norm("دقن")]=1; }
+    if(p.beard){ t[norm("لحيه")]=1; t[norm("دقن")]=1; t[norm("ملتحي")]=1; }
+    /* مرادفات ومعاني هينتس اللاعب — كلها شروط إلزامية مع بعض:
+       «محلي» = مصري/بيلعب في مصر، «كيرلي/مجعد» = شعر مجعّد (مش أصلع)،
+       «أسمر» = بشرة سمراء أو داكنة، «أقرع» = أصلع. */
+    if(isLocal(p)){ t[norm("محلي")]=1; t[norm("محلية")]=1; }
+    if(isCurly(p)){ t[norm("كيرلي")]=1; t[norm("مجعد")]=1; }
+    if(p.skin==="سمراء"||p.skin==="داكنة"){ t[norm("أسمر")]=1; t[norm("سمراء")]=1; }
+    if(p.skin==="داكنة") t[norm("داكن")]=1;
+    if(p.hair==="أصلع"){ t[norm("أصلع")]=1; t[norm("أقرع")]=1; }
+    if(p.height>=188) t[norm("طويل")]=1;
+    else if(p.height&&p.height<178) t[norm("قصير")]=1;
+    else if(p.height) t[norm("متوسط")]=1;
     return t;
   }
 
@@ -229,9 +258,10 @@
         '<form class="pass-form" id="pForm"><input id="pInput" type="text" placeholder="كلمة واحدة… زي: أسمر" autocomplete="off" enterkeyhint="send">'+
         '<button class="btn" type="submit">ابعت</button></form>'+
         '<p class="askerr" id="pErr" hidden></p>'+
-        '<p class="pass-hintline">الكلمة ممكن توصف اللاعب أو فريقه أو منتخبه أو بلده — والمهم كلمة واحدة.</p>'+
+        '<p class="pass-hintline">الكلمة ممكن توصف اللاعب أو فريقه أو منتخبه أو بلده — والمهم كلمة واحدة. '+
+        'دي الكلمة رقم '+arn(st.hints.length+1)+' من '+arn(MAX_HINTS)+'، والجولة مكملة لحد ما الذكاء يجيبه.</p>'+
         '</div>'+
-        (st.hints.length?'<div class="actions"><button type="button" class="btn ghost wide" id="pGiveUp">الذكاء مش هيجيبه — الجولة التانية</button></div>':"");
+        (st.hints.length?'<div class="actions"><button type="button" class="btn ghost wide" id="pGiveUp">أنهي الجولة دي بنفسي — الجولة التانية</button></div>':"");
       $("pForm").onsubmit=function(e){ e.preventDefault(); submitHint(); };
       var gi=$("pGiveUp");
       if(gi) gi.onclick=function(){ stopTimer(); st.r1Got=false; st.r1Hints=st.hints.length; endRound1(); };
@@ -251,7 +281,9 @@
         '<div class="actions"><button type="button" class="btn wide" id="pYes">صح ✓ عرفه</button>'+
         '<button type="button" class="btn ghost wide" id="pNo">غلط ✗ كلمة تانية</button></div></div>';
       $("pYes").onclick=function(){ stopTimer(); st.r1Got=true; st.r1Hints=st.hints.length; endRound1(); };
-      $("pNo").onclick=function(){ stopTimer(); rememberWrong(); st.note="غلط — هات كلمة تانية"; st.phase="user-hint"; st.guess=null; render(); };
+      $("pNo").onclick=function(){ stopTimer(); rememberWrong(); st.guess=null;
+        if(st.hints.length>=MAX_HINTS){ st.r1Got=false; st.r1Hints=st.hints.length; endRound1(); return; }
+        st.note="غلط — هات كلمة تانية"; st.phase="user-hint"; render(); };
       return;
     }
     if(st.phase==="round1-done"){
@@ -319,6 +351,7 @@
       setErr("pErr","كلمة واحدة بس — «الليجا» أيوة، «الدوري الإسباني» لأ.");
       return;
     }
+    if(st.hints.length>=MAX_HINTS){ setErr("pErr","وصلت لحد "+arn(MAX_HINTS)+" كلمة في الجولة دي."); return; }
     var key=norm(raw);
     if(st.hints.some(function(h){ return norm(h)===key; })){
       setErr("pErr","الكلمة دي قلتها قبل كده — هات كلمة تانية."); return;
@@ -333,8 +366,10 @@
       setTimeout(function(){
         if(myToken!==token||!st||st.phase!=="think") return;
         if(!g){
-          stopTimer(); st.phase="user-hint";
-          st.note="الذكاء ماوصلش لحاجة من الكلمة دي — هات كلمة تانية";
+          stopTimer();
+          if(st.hints.length>=MAX_HINTS){ st.r1Got=false; st.r1Hints=st.hints.length; endRound1(); return; }
+          st.phase="user-hint";
+          st.note="الذكاء ماوصلش لحاجة من الكلمات دي — هات كلمة تانية، الجولة لسه مكملة";
           render(); return;
         }
         st.guess=g; st.phase="verdict"; render();
@@ -378,7 +413,7 @@
   function startRound2(){
     var pl=pool();
     var p=pl[Math.floor(Math.random()*pl.length)];
-    st.secret=p; st.chain=hintsFor(p); st.idx=0; st.r2Hints=1; st.r2Got=false;
+    st.secret=p; st.chain=hintsFor(p).slice(0,MAX_HINTS); st.idx=0; st.r2Hints=1; st.r2Got=false;
     st.round=2; st.phase="app-hint"; st.note="";
     render(); runTimer();
   }
@@ -408,13 +443,15 @@
     if(st.phase==="think"||st.phase==="verdict"){
       token++;
       if(st.phase==="verdict") rememberWrong();
-      st.guess=null; st.phase="user-hint";
+      st.guess=null;
+      if(st.hints.length>=MAX_HINTS){ st.r1Got=false; st.r1Hints=st.hints.length; endRound1(); return; }
+      st.phase="user-hint";
       st.note="الوقت عدى — هات كلمة تانية";
       render();
     }
   }
 
-  window.PasswordChallenge={start:start,hintsFor:hintsFor,tokenSet:tokenSet,localGuess:localGuess,fame:fame,pool:pool,nameKey:nameKey,isRepeat:isRepeat,findPlayerByName:findPlayerByName,validateGuess:validateGuess,knownHintTokens:knownHintTokens};
+  window.PasswordChallenge={start:start,hintsFor:hintsFor,tokenSet:tokenSet,localGuess:localGuess,fame:fame,pool:pool,nameKey:nameKey,isRepeat:isRepeat,findPlayerByName:findPlayerByName,validateGuess:validateGuess,knownHintTokens:knownHintTokens,MAX_HINTS:MAX_HINTS,isLocal:isLocal,isCurly:isCurly};
   if(typeof module!=="undefined"&&module.exports)
-    module.exports={hintsFor:hintsFor,tokenSet:tokenSet,localGuess:localGuess,fame:fame,nameKey:nameKey,isRepeat:isRepeat,findPlayerByName:findPlayerByName,validateGuess:validateGuess,knownHintTokens:knownHintTokens};
+    module.exports={hintsFor:hintsFor,tokenSet:tokenSet,localGuess:localGuess,fame:fame,nameKey:nameKey,isRepeat:isRepeat,findPlayerByName:findPlayerByName,validateGuess:validateGuess,knownHintTokens:knownHintTokens,MAX_HINTS:MAX_HINTS,isLocal:isLocal,isCurly:isCurly};
 })();
