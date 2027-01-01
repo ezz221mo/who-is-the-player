@@ -152,21 +152,28 @@
     return {ok:true,reason:"ok",player:p};
   }
 
+  /* تخمين بعد كل تلميح دايمًا: المطابق لكل التلميحات المتراكمة الأول،
+     ولو مفيش مطابق تمامًا فأقرب لاعب مطابق لأكبر عدد منها (وبعده الأشهر).
+     عمرنا ما نرجع فاضي طالما فيه لاعب لسه ما اتخمنش — ممنوع «معرفتش»
+     من غير تخمين والجولة شغالة. */
   function localGuess(pool,hints,guessed,previousNames){
     var hs=(hints||[]).map(norm).filter(Boolean);
-    if(!hs.length) return null;
+    if(!hs.length||!pool||!pool.length) return null;
     var known=knownHintTokens(pool,hints);
-    if(!known.length) return null;
-    var sets=pool.map(function(p){ return {p:p,t:tokenSet(p)}; });
-    var cand=sets.filter(function(x){ return known.every(function(h){ return !!x.t[h]; }); });
     var bannedIds=(previousNames||[]).map(function(n){ return findPlayerByName(pool,n); })
       .filter(Boolean).map(function(p){ return p.id; });
-    cand=cand.filter(function(x){
+    var cand=pool.map(function(p){
+      var t=tokenSet(p), score=0;
+      known.forEach(function(h){ if(t[h]) score++; });
+      return {p:p,score:score};
+    }).filter(function(x){
       return !(guessed&&guessed[x.p.id])&&bannedIds.indexOf(x.p.id)<0&&
         !isRepeat(x.p.ar,previousNames)&&!isRepeat(x.p.en,previousNames);
     });
     if(!cand.length) return null;
-    cand.sort(function(a,b){ return fame(b.p)-fame(a.p)||a.p.id-b.p.id; });
+    cand.sort(function(a,b){
+      return b.score-a.score||fame(b.p)-fame(a.p)||a.p.id-b.p.id;
+    });
     return cand[0].p;
   }
 
@@ -400,7 +407,7 @@
         return localPack(hints,banned.concat(name?[name]:[]));
       },function(){ return localPack(hints,banned); });
     }
-    return attempt([],4);
+    return attempt([],1);
   }
   function localPack(hints,previous){
     var p=localGuess(pool(),hints,st.guessed,previous||st.wrongGuesses);
